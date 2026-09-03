@@ -1,13 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { UserButton, useAuth } from "@clerk/nextjs";
+import dynamic from "next/dynamic";
+import { useAuth } from "@clerk/nextjs";
 import { LayoutDashboard } from "lucide-react";
 
-export default function NavbarAuth() {
-  const { isSignedIn } = useAuth();
+// Code-split and lazy-load UserButton so @clerk/ui (368 KiB) is NEVER loaded on initial page load for guests/bots
+const LazyUserButton = dynamic(
+  () => import("@clerk/nextjs").then((mod) => mod.UserButton),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-7 h-7 rounded-full bg-slate-200 animate-pulse" />
+    ),
+  }
+);
 
-  if (!isSignedIn) {
+export default function NavbarAuth() {
+  const { isLoaded, isSignedIn } = useAuth();
+
+  if (!isLoaded || !isSignedIn) {
     return (
       <>
         <Link
@@ -40,7 +52,7 @@ export default function NavbarAuth() {
         Dashboard
       </Link>
       <div className="pl-1 border-l border-slate-200">
-        <UserButton />
+        <LazyUserButton />
       </div>
     </div>
   );

@@ -66,7 +66,10 @@ export default function HowItWorksSection() {
               className="relative bg-white border border-slate-200/90 p-6 sm:p-7 rounded-3xl hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-500/10 transition-all duration-300 group"
             >
               <div className="flex items-center justify-between mb-5">
-                <span className="text-3xl font-extrabold text-emerald-600/30 group-hover:text-emerald-600 transition-colors font-mono">
+                <span
+                  aria-hidden="true"
+                  className="text-3xl font-extrabold text-emerald-700/60 group-hover:text-emerald-700 transition-colors font-mono"
+                >
                   {s.step}
                 </span>
                 <div

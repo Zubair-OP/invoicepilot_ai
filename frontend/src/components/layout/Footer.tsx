@@ -1,7 +1,4 @@
-"use client";
-
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   Shield,
   CheckCircle2,
@@ -10,22 +7,6 @@ import {
 import BrandLogo from "@/components/common/BrandLogo";
 
 export default function Footer() {
-  const pathname = usePathname();
-
-  const handleNavClick = (
-    e: React.MouseEvent<HTMLAnchorElement>,
-    targetId: string
-  ) => {
-    if (pathname === "/") {
-      e.preventDefault();
-      const element = document.getElementById(targetId);
-      if (element) {
-        element.scrollIntoView({ behavior: "smooth", block: "start" });
-        window.history.pushState(null, "", `#${targetId}`);
-      }
-    }
-  };
-
   return (
     <footer
       className="bg-white text-slate-600 border-t border-slate-200/80"
@@ -39,12 +20,12 @@ export default function Footer() {
             <div className="mb-4">
               <BrandLogo size="md" showBadge={true} href="/" />
             </div>
-            <p className="text-sm text-slate-500 max-w-sm mb-5 leading-relaxed">
+            <p className="text-sm text-slate-600 max-w-sm mb-5 leading-relaxed">
               The AI-first invoice management platform for modern freelancers,
               consultants, and fast-growing businesses. GST-compliant, fast, and
               always free to start.
             </p>
-            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 rounded-full w-fit">
+            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 rounded-full w-fit">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               All systems operational • 99.9% Uptime
             </div>
@@ -59,8 +40,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/#features"
-                  onClick={(e) => handleNavClick(e, "features")}
-                  className="text-sm text-slate-500 hover:text-emerald-600 transition-colors"
+                  className="text-sm text-slate-600 hover:text-emerald-700 transition-colors"
                 >
                   Features
                 </Link>
@@ -68,8 +48,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/#how-it-works"
-                  onClick={(e) => handleNavClick(e, "how-it-works")}
-                  className="text-sm text-slate-500 hover:text-emerald-600 transition-colors"
+                  className="text-sm text-slate-600 hover:text-emerald-700 transition-colors"
                 >
                   How It Works
                 </Link>
@@ -77,8 +56,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/#pricing"
-                  onClick={(e) => handleNavClick(e, "pricing")}
-                  className="text-sm text-slate-500 hover:text-emerald-600 transition-colors"
+                  className="text-sm text-slate-600 hover:text-emerald-700 transition-colors"
                 >
                   Pricing
                 </Link>
@@ -86,8 +64,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/#faq"
-                  onClick={(e) => handleNavClick(e, "faq")}
-                  className="text-sm text-slate-500 hover:text-emerald-600 transition-colors"
+                  className="text-sm text-slate-600 hover:text-emerald-700 transition-colors"
                 >
                   FAQ
                 </Link>
@@ -104,7 +81,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/register"
-                  className="text-sm text-slate-500 hover:text-emerald-600 transition-colors"
+                  className="text-sm text-slate-600 hover:text-emerald-700 transition-colors"
                   title="Free invoice generator for freelancers"
                 >
                   Freelance Invoicing
@@ -113,7 +90,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/register"
-                  className="text-sm text-slate-500 hover:text-emerald-600 transition-colors"
+                  className="text-sm text-slate-600 hover:text-emerald-700 transition-colors"
                   title="GST invoice generator online India"
                 >
                   GST Invoice Generator
@@ -122,7 +99,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/register"
-                  className="text-sm text-slate-500 hover:text-emerald-600 transition-colors"
+                  className="text-sm text-slate-600 hover:text-emerald-700 transition-colors"
                   title="Agency billing and invoice management"
                 >
                   Agency Billing
@@ -131,7 +108,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/register"
-                  className="text-sm text-slate-500 hover:text-emerald-600 transition-colors"
+                  className="text-sm text-slate-600 hover:text-emerald-700 transition-colors"
                   title="Invoice software for consultants"
                 >
                   Consultant Invoices
@@ -140,7 +117,7 @@ export default function Footer() {
               <li>
                 <Link
                   href="/register"
-                  className="text-sm text-slate-500 hover:text-emerald-600 transition-colors"
+                  className="text-sm text-slate-600 hover:text-emerald-700 transition-colors"
                   title="Small business invoice management software"
                 >
                   Small Business Billing
@@ -154,7 +131,7 @@ export default function Footer() {
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-4">
               Capabilities
             </h3>
-            <ul className="space-y-2.5 text-sm text-slate-500">
+            <ul className="space-y-2.5 text-sm text-slate-600">
               <li>Prompt-to-Invoice AI</li>
               <li>GST &amp; Reverse Tax</li>
               <li>Pixel-Perfect PDF</li>
@@ -168,8 +145,8 @@ export default function Footer() {
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-4">
               Trust &amp; Safety
             </h3>
-            <ul className="space-y-2.5 text-sm text-slate-500">
-              <li className="flex items-center gap-1.5 text-slate-700 font-medium">
+            <ul className="space-y-2.5 text-sm text-slate-600">
+              <li className="flex items-center gap-1.5 text-slate-800 font-medium">
                 <Shield className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                 256-bit AES Encryption
               </li>
@@ -200,21 +177,21 @@ export default function Footer() {
 
         {/* ── Sub-footer ────────────────────────────────────────────────── */}
         <div className="mt-12 pt-8 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-600">
             &copy; {new Date().getFullYear()} InvoicePilot AI. Crafted for
             precision and high growth.
           </p>
           <nav
             aria-label="Legal navigation"
-            className="flex items-center gap-6 text-xs text-slate-400 font-medium"
+            className="flex items-center gap-6 text-xs text-slate-600 font-medium"
           >
-            <span className="hover:text-slate-600 transition-colors cursor-pointer">
+            <span className="hover:text-slate-900 transition-colors cursor-pointer">
               Privacy Policy
             </span>
-            <span className="hover:text-slate-600 transition-colors cursor-pointer">
+            <span className="hover:text-slate-900 transition-colors cursor-pointer">
               Terms of Service
             </span>
-            <span className="hover:text-slate-600 transition-colors cursor-pointer">
+            <span className="hover:text-slate-900 transition-colors cursor-pointer">
               Security
             </span>
           </nav>

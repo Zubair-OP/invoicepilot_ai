@@ -1,8 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   turbopack: {
     root: __dirname,
+  },
+  experimental: {
+    optimizePackageImports: ["lucide-react"],
   },
   images: {
     remotePatterns: [

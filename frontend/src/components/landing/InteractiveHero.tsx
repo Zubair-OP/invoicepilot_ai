@@ -56,7 +56,7 @@ export default function InteractiveHero() {
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500 mr-1 hidden md:inline">
+          <span className="text-xs font-semibold text-slate-600 mr-1 hidden md:inline">
             Try Demo:
           </span>
           {demoPrompts.map((d, index) => (
@@ -66,7 +66,7 @@ export default function InteractiveHero() {
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-150 cursor-pointer active:scale-95 ${
                 activeDemo === index
                   ? "bg-emerald-600 text-white shadow-xs"
-                  : "bg-slate-200/80 text-slate-700 hover:bg-slate-300/80"
+                  : "bg-slate-200 text-slate-800 hover:bg-slate-300 border border-slate-300/60"
               }`}
             >
               {d.label}
@@ -97,21 +97,21 @@ export default function InteractiveHero() {
         <div className="bg-white rounded-xl border border-slate-200/90 p-5 shadow-xs">
           <div className="flex justify-between items-center gap-2 mb-4 pb-4 border-b border-slate-100">
             <div>
-              <span className="text-xs font-bold uppercase text-slate-400 block tracking-wider mb-0.5">
+              <span className="text-xs font-bold uppercase text-slate-600 block tracking-wider mb-0.5">
                 Billed To
               </span>
               <span className="text-base font-bold text-slate-900">
                 {selectedDemo.client}
               </span>
-              <span className="text-xs text-slate-500 block">
+              <span className="text-xs text-slate-600 block">
                 INV-2026-{activeDemo + 101} • Net 14 Days
               </span>
             </div>
             <div className="text-right">
-              <span className="text-xs font-bold uppercase text-slate-400 block tracking-wider mb-0.5">
+              <span className="text-xs font-bold uppercase text-slate-600 block tracking-wider mb-0.5">
                 Total Amount
               </span>
-              <span className="text-2xl sm:text-3xl font-extrabold text-emerald-600 tracking-tight">
+              <span className="text-2xl sm:text-3xl font-extrabold text-emerald-700 tracking-tight">
                 {selectedDemo.amount}
               </span>
             </div>
@@ -120,7 +120,7 @@ export default function InteractiveHero() {
           <div className="overflow-x-auto mb-4">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-100 text-slate-400 font-semibold uppercase text-xs tracking-wider">
+                <tr className="border-b border-slate-100 text-slate-600 font-semibold uppercase text-xs tracking-wider">
                   <th className="pb-2">Description</th>
                   <th className="pb-2 text-center">Qty</th>
                   <th className="pb-2 text-right">Rate</th>
@@ -151,13 +151,13 @@ export default function InteractiveHero() {
             </table>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 text-xs text-slate-500 border-t border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 text-xs text-slate-600 border-t border-slate-100">
             <span className="flex items-center gap-1.5 font-medium">
               <Check className="w-4 h-4 text-emerald-600" />
               Auto-generated GST &amp; HSN Breakdown
             </span>
             <Link href="/register">
-              <span className="text-emerald-600 font-bold hover:underline cursor-pointer inline-flex items-center gap-1 text-xs">
+              <span className="text-emerald-700 hover:text-emerald-800 font-bold hover:underline cursor-pointer inline-flex items-center gap-1 text-xs">
                 Create your invoice{" "}
                 <ArrowRight className="w-3.5 h-3.5" />
               </span>

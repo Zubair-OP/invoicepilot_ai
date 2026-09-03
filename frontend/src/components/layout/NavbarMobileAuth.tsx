@@ -9,9 +9,9 @@ export default function NavbarMobileAuth({
 }: {
   onNavClick?: () => void;
 }) {
-  const { isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useAuth();
 
-  if (isSignedIn) {
+  if (isLoaded && isSignedIn) {
     return (
       <Link
         href="/dashboard"

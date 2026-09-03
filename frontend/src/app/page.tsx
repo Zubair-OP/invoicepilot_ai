@@ -1,26 +1,15 @@
-"use client";
-
 import Link from "next/link";
-import dynamic from "next/dynamic";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 
+import InteractiveHero from "@/components/landing/InteractiveHero";
 import FeaturesSection from "@/components/landing/FeaturesSection";
 import HowItWorksSection from "@/components/landing/HowItWorksSection";
 import WhoUsesSection from "@/components/landing/WhoUsesSection";
 import TestimonialsSection from "@/components/landing/TestimonialsSection";
 import PricingSection from "@/components/landing/PricingSection";
+import InteractiveFAQ from "@/components/landing/InteractiveFAQ";
 import BottomCTA from "@/components/landing/BottomCTA";
-
-const InteractiveHero = dynamic(
-  () => import("@/components/landing/InteractiveHero"),
-  { ssr: false }
-);
-
-const InteractiveFAQ = dynamic(
-  () => import("@/components/landing/InteractiveFAQ"),
-  { ssr: false }
-);
 
 /* ─────────────────────────────────────────────────────────────────────────────
    FAQ PAGE JSON-LD  (injected per-page — Google indexes FAQ rich results
@@ -115,10 +104,17 @@ export default function LandingPage() {
       />
 
       <div className="min-h-screen flex flex-col bg-slate-50/50 text-slate-900 selection:bg-emerald-500 selection:text-white">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 z-50 px-4 py-2 bg-white text-emerald-800 rounded-lg shadow-lg font-bold border border-slate-200"
+        >
+          Skip to main content
+        </a>
         <Navbar />
 
-        {/* ── HERO SECTION ──────────────────────────────────────────────── */}
-        <section
+        <main id="main-content" className="flex-1">
+          {/* ── HERO SECTION ──────────────────────────────────────────────── */}
+          <section
           className="relative pt-8 pb-16 sm:pt-14 sm:pb-24 overflow-hidden"
           aria-label="Hero"
         >
@@ -213,6 +209,7 @@ export default function LandingPage() {
 
         {/* ── BOTTOM CTA ────────────────────────────────────────────────── */}
         <BottomCTA />
+        </main>
 
         <Footer />
       </div>
