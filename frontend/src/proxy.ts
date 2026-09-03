@@ -16,11 +16,9 @@ export default clerkMiddleware(async (auth, req) => {
 
 export const config = {
   matcher: [
-    // Skip Next.js internals and all static files, unless found in search params
-    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    // Only run on dashboard, admin, and API routes - skip static files and public pages
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|og-image.png|robots.txt|sitemap.xml).*)",
     // Always run for API routes
     "/(api|trpc)(.*)",
-    // Always run for Clerk frontend routes
-    "/__clerk/(.*)",
   ],
 };

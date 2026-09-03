@@ -130,14 +130,6 @@ export default function RegisterPage() {
             routing="hash"
             signInUrl="/login"
             fallbackRedirectUrl="/dashboard"
-            localization={{
-              signUp: {
-                start: {
-                  title: "Create your account",
-                  subtitle: "Welcome to InvoicePilot! Fill in your details to get started.",
-                },
-              },
-            }}
             appearance={{
               variables: {
                 colorPrimary: "#16a34a",

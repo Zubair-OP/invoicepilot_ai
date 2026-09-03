@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
-import { ClerkProvider } from "@clerk/nextjs";
+import dynamic from "next/dynamic";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/context/ToastContext";
+
+const ClerkProviderWrapper = dynamic(
+  () => import("@/components/providers/ClerkProviderWrapper"),
+  { ssr: true }
+);
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -26,7 +31,7 @@ export const metadata: Metadata = {
   applicationName: "InvoicePilot AI",
   title: {
     default:
-      "InvoicePilot AI — Free AI Invoice Generator & GST Billing Software",
+      "InvoicePilot AI | Free AI Invoice Generator & GST Billing Software",
     template: "%s | InvoicePilot AI",
   },
   description:
@@ -73,7 +78,7 @@ export const metadata: Metadata = {
     locale: "en_IN",
     url: "https://invoicepilot.ai",
     siteName: "InvoicePilot AI",
-    title: "InvoicePilot AI — Free AI Invoice Generator & GST Billing Software",
+    title: "InvoicePilot AI | Free AI Invoice Generator & GST Billing Software",
     description:
       "Create GST-compliant invoices in seconds with AI. Type one sentence, get a pixel-perfect PDF. Free forever plan. Trusted by freelancers, agencies & businesses.",
     images: [
@@ -81,13 +86,13 @@ export const metadata: Metadata = {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "InvoicePilot AI — AI Invoice Generator",
+        alt: "InvoicePilot AI | AI Invoice Generator",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "InvoicePilot AI — Free AI Invoice Generator & GST Billing Software",
+    title: "InvoicePilot AI | Free AI Invoice Generator & GST Billing Software",
     description:
       "Create GST-compliant invoices in seconds with AI. Free forever plan. Trusted by freelancers, agencies & businesses.",
     images: ["/og-image.png"],
@@ -196,7 +201,7 @@ const jsonLd = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <ClerkProvider afterSignOutUrl="/">
+    <ClerkProviderWrapper>
       <html
         lang="en"
         className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
@@ -215,6 +220,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <ToastProvider>{children}</ToastProvider>
         </body>
       </html>
-    </ClerkProvider>
+    </ClerkProviderWrapper>
   );
 }

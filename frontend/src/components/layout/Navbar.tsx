@@ -1,28 +1,25 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import {
   Menu,
   X,
-  ArrowRight,
-  LayoutDashboard,
   Layers,
   HelpCircle,
   CreditCard,
   ChevronRight,
   Zap,
 } from "lucide-react";
-import { UserButton, useAuth } from "@clerk/nextjs";
 import BrandLogo from "@/components/common/BrandLogo";
+import NavbarAuth from "./NavbarAuth";
+import NavbarMobileAuth from "./NavbarMobileAuth";
 
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState("");
   const pathname = usePathname();
-  const { isSignedIn } = useAuth();
 
   useEffect(() => {
     const handleScrollState = () => {
@@ -146,45 +143,11 @@ export default function Navbar() {
 
           {/* Desktop Right Actions */}
           <div className="hidden md:flex items-center gap-2.5">
-            {!isSignedIn ? (
-              <>
-                <Link
-                  href="/login"
-                  className="px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 hover:text-emerald-700 hover:bg-emerald-50/80 rounded-full transition-all duration-150"
-                >
-                  Log in
-                </Link>
-
-                <Link
-                  href="/register"
-                  className="group relative inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-700 hover:to-teal-700 rounded-full shadow-md shadow-emerald-600/25 hover:shadow-lg hover:shadow-emerald-600/35 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 transition-all duration-200 cursor-pointer overflow-hidden"
-                >
-                  {/* Subtle Shimmer highlight */}
-                  <span className="absolute inset-0 w-1/2 h-full bg-white/20 skew-x-12 -translate-x-full group-hover:translate-x-[300%] transition-transform duration-700 ease-out pointer-events-none" />
-
-                  <span>Get Started Free</span>
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
-                </Link>
-              </>
-            ) : (
-              <div className="flex items-center gap-3">
-                <Link
-                  href="/dashboard"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-bold text-emerald-950 bg-emerald-100/90 hover:bg-emerald-200/90 border border-emerald-300/60 rounded-full shadow-xs hover:shadow-sm transition-all duration-150"
-                >
-                  <LayoutDashboard className="w-3.5 h-3.5 text-emerald-700" />
-                  Dashboard
-                </Link>
-                <div className="pl-1 border-l border-slate-200">
-                  <UserButton />
-                </div>
-              </div>
-            )}
+            <NavbarAuth />
           </div>
 
           {/* Mobile Hamburger Toggle Button */}
           <div className="flex items-center gap-2 md:hidden">
-            {isSignedIn && <UserButton />}
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
               className="p-2 rounded-xl text-slate-700 bg-slate-100/80 hover:bg-slate-200/80 active:scale-95 transition-all duration-150 cursor-pointer"
@@ -249,35 +212,7 @@ export default function Navbar() {
 
               {/* Mobile CTA Area */}
               <div className="pt-3.5 mt-2 border-t border-slate-100 space-y-2">
-                {!isSignedIn ? (
-                  <>
-                    <Link
-                      href="/login"
-                      onClick={() => setMobileOpen(false)}
-                      className="flex items-center justify-center w-full px-4 py-2.5 text-sm font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
-                    >
-                      Log in
-                    </Link>
-
-                    <Link
-                      href="/register"
-                      onClick={() => setMobileOpen(false)}
-                      className="flex items-center justify-center gap-2 w-full px-4 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 rounded-xl shadow-md shadow-emerald-600/20 active:scale-95 transition-all"
-                    >
-                      <span>Get Started Free</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </Link>
-                  </>
-                ) : (
-                  <Link
-                    href="/dashboard"
-                    onClick={() => setMobileOpen(false)}
-                    className="flex items-center justify-center gap-2 w-full px-4 py-2.5 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md shadow-emerald-600/20 active:scale-95 transition-all"
-                  >
-                    <LayoutDashboard className="w-4 h-4" />
-                    Go to Dashboard
-                  </Link>
-                )}
+                <NavbarMobileAuth onNavClick={() => setMobileOpen(false)} />
               </div>
             </div>
           </div>

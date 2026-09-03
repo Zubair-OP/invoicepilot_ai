@@ -134,14 +134,6 @@ export default function LoginPage() {
             routing="hash"
             signUpUrl="/register"
             fallbackRedirectUrl="/dashboard"
-            localization={{
-              signIn: {
-                start: {
-                  title: "Welcome back",
-                  subtitle: "Enter your details to access your account",
-                },
-              },
-            }}
             appearance={{
               variables: {
                 colorPrimary: "#16a34a",
