@@ -63,6 +63,21 @@ Copy `.env.example` and fill every value used by your features. **Never commit
 
 ---
 
+## Railway (Dockerfile)
+
+`backend/Dockerfile` builds the API with Chromium included for PDFs.
+
+1. New project → Deploy from GitHub repo → this repository.
+2. Service settings: Root Directory `/backend`, Healthcheck Path `/health`.
+3. Variables: the values from `backend/.env`, with `NODE_ENV=production` and
+   `CORS_ORIGIN` set to the deployed frontend URL. Without Redis, set
+   `REDIS_ENABLED=false` (emails are sent inline; automatic reminders are off).
+4. Networking → Generate Domain, using the same port as `PORT`.
+5. Set `NEXT_PUBLIC_API_URL` on the frontend to `https://<domain>/api/v1` and
+   redeploy it.
+
+---
+
 ## Build & run
 
 ```bash
