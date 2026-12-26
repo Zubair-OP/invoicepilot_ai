@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Save, Trash2, UserX } from "lucide-react";
+import { Save, Trash2, UserX } from "lucide-react";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
 import ErrorState from "@/components/ui/ErrorState";
+import PageHeader from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { getErrorMessage, getErrorStatus } from "@/lib/api";
 import type { Customer } from "@/types";
@@ -100,6 +101,7 @@ export default function CustomerDetailPage() {
     try {
       const { api } = await import("@/lib/api");
       await api.updateCustomer(params.id as string, form);
+      setCustomer({ ...customer!, ...form });
       toast.success("Customer profile updated successfully!");
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to update customer"));
@@ -165,18 +167,12 @@ export default function CustomerDetailPage() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link href="/dashboard/customers" className="p-2 rounded-lg hover:bg-gray-100" aria-label="Back to customers">
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
-          <h2 className="text-2xl font-bold text-gray-900">{customer.name}</h2>
-        </div>
+      <PageHeader title={customer.name} backHref="/dashboard/customers" backLabel="Customers">
         <Button variant="danger" onClick={handleDelete} loading={deleting} loadingText="Deleting...">
           <Trash2 className="w-4 h-4 mr-2" aria-hidden="true" />
           Delete
         </Button>
-      </div>
+      </PageHeader>
 
       <Card className="space-y-4">
         <Input label="Customer Name *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import dynamic from "next/dynamic";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/context/ToastContext";
 
@@ -15,19 +15,18 @@ const geistSans = Geist({
   display: "swap",
 });
 
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-bricolage",
+  subsets: ["latin"],
+  display: "swap",
+});
+
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
   display: "swap",
 });
 
-/* ─────────────────────────────────────────────────────────────────────────────
-   SEO METADATA  (15+ years best-practice implementation)
-   ─ Title includes primary keyword + brand name (60 chars max)
-   ─ Description is conversion-copy + trust signals (155 chars target)
-   ─ OG & Twitter ensure rich previews on every share / link click
-   ─ keywords covers Stage 3–4 buyer intent (ready-to-hire queries)
-   ───────────────────────────────────────────────────────────────────────── */
 export const metadata: Metadata = {
   metadataBase: new URL("https://invoicepilot.ai"),
   applicationName: "InvoicePilot AI",
@@ -37,7 +36,7 @@ export const metadata: Metadata = {
     template: "%s | InvoicePilot AI",
   },
   description:
-    "Create GST-compliant invoices in seconds with AI. Type one sentence, get a pixel-perfect PDF. Free forever plan. Trusted by freelancers, agencies & businesses across India.",
+    "Create GST-compliant invoices in seconds with AI. Type one sentence, get a pixel-perfect PDF. Free forever plan. Made for freelancers, agencies and small businesses.",
   keywords: [
     // Primary — high-volume commercial intent
     "AI invoice generator",
@@ -82,7 +81,7 @@ export const metadata: Metadata = {
     siteName: "InvoicePilot AI",
     title: "InvoicePilot AI | Free AI Invoice Generator & GST Billing Software",
     description:
-      "Create GST-compliant invoices in seconds with AI. Type one sentence, get a pixel-perfect PDF. Free forever plan. Trusted by freelancers, agencies & businesses.",
+      "Create GST-compliant invoices in seconds with AI. Type one sentence, get a pixel-perfect PDF. Free forever plan.",
     images: [
       {
         url: "/og-image.png",
@@ -96,7 +95,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "InvoicePilot AI | Free AI Invoice Generator & GST Billing Software",
     description:
-      "Create GST-compliant invoices in seconds with AI. Free forever plan. Trusted by freelancers, agencies & businesses.",
+      "Create GST-compliant invoices in seconds with AI. Free forever plan.",
     images: ["/og-image.png"],
     creator: "@invoicepilotai",
   },
@@ -110,12 +109,6 @@ export const metadata: Metadata = {
   },
 };
 
-/* ─────────────────────────────────────────────────────────────────────────────
-   JSON-LD STRUCTURED DATA
-   ─ SoftwareApplication schema → Google Rich Results eligibility
-   ─ Signals entity type, pricing, rating, offers to Knowledge Graph
-   ─ FAQPage schema is added at the page level (see page.tsx)
-   ───────────────────────────────────────────────────────────────────────── */
 const jsonLd = {
   "@context": "https://schema.org",
   "@graph": [
@@ -135,7 +128,7 @@ const jsonLd = {
         "Direct client email delivery",
         "Real-time revenue analytics",
         "Multi-currency support",
-        "Custom brand templates",
+        "Three invoice templates",
       ],
       offers: [
         {
@@ -143,32 +136,25 @@ const jsonLd = {
           name: "Starter",
           price: "0",
           priceCurrency: "USD",
-          description: "Free forever — 5 invoices/month, AI generations, PDF export",
+          description: "5 invoices/month, 5 AI generations, PDF export",
         },
         {
           "@type": "Offer",
-          name: "Pro Freelancer",
+          name: "Pro",
           price: "19",
           priceCurrency: "USD",
           billingIncrement: "Month",
-          description: "100 invoices/month, 200 AI generations, email delivery, all templates",
+          description: "100 invoices/month, 200 AI generations, two invoice templates",
         },
         {
           "@type": "Offer",
-          name: "Business Scale",
+          name: "Premium",
           price: "49",
           priceCurrency: "USD",
           billingIncrement: "Month",
-          description: "Unlimited invoices, unlimited AI, multi-currency, team access, priority support",
+          description: "Unlimited invoices and AI, every template, custom reminder schedule",
         },
       ],
-      aggregateRating: {
-        "@type": "AggregateRating",
-        ratingValue: "4.9",
-        reviewCount: "1200",
-        bestRating: "5",
-        worstRating: "1",
-      },
     },
     {
       "@type": "Organization",
@@ -189,14 +175,6 @@ const jsonLd = {
       url: "https://invoicepilot.ai",
       name: "InvoicePilot AI",
       publisher: { "@id": "https://invoicepilot.ai/#organization" },
-      potentialAction: {
-        "@type": "SearchAction",
-        target: {
-          "@type": "EntryPoint",
-          urlTemplate: "https://invoicepilot.ai/search?q={search_term_string}",
-        },
-        "query-input": "required name=search_term_string",
-      },
     },
   ],
 };
@@ -206,7 +184,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <ClerkProviderWrapper>
       <html
         lang="en"
-        className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+        className={`${geistSans.variable} ${bricolage.variable} ${geistMono.variable} h-full antialiased`}
       >
         <head>
           {/* JSON-LD Structured Data — Entity & Rich Results */}

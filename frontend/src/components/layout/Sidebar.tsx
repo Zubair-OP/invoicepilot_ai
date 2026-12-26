@@ -3,56 +3,36 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard,
-  FileText,
-  Users,
-  Settings,
   CreditCard,
-  LogOut,
-  X,
-  ChevronRight,
+  FileText,
+  LayoutDashboard,
   LayoutTemplate,
+  LogOut,
+  Settings,
+  Sparkles,
+  Users,
+  X,
 } from "lucide-react";
 import { SignOutButton } from "@clerk/nextjs";
 import BrandLogo from "@/components/common/BrandLogo";
 import { cn } from "@/lib/utils";
 
-const navigation = [
+const groups = [
   {
-    name: "Dashboard",
-    href: "/dashboard",
-    icon: LayoutDashboard,
-    exact: true,
+    label: "Work",
+    items: [
+      { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, exact: true },
+      { name: "Invoices", href: "/dashboard/invoices", icon: FileText, exact: false },
+      { name: "Customers", href: "/dashboard/customers", icon: Users, exact: false },
+    ],
   },
   {
-    name: "Invoices",
-    href: "/dashboard/invoices",
-    icon: FileText,
-    exact: false,
-  },
-  {
-    name: "Customers",
-    href: "/dashboard/customers",
-    icon: Users,
-    exact: false,
-  },
-  {
-    name: "Templates",
-    href: "/dashboard/templates",
-    icon: LayoutTemplate,
-    exact: false,
-  },
-  {
-    name: "Settings",
-    href: "/dashboard/settings",
-    icon: Settings,
-    exact: false,
-  },
-  {
-    name: "Billing",
-    href: "/dashboard/billing",
-    icon: CreditCard,
-    exact: false,
+    label: "Workspace",
+    items: [
+      { name: "Templates", href: "/dashboard/templates", icon: LayoutTemplate, exact: false },
+      { name: "Billing", href: "/dashboard/billing", icon: CreditCard, exact: false },
+      { name: "Settings", href: "/dashboard/settings", icon: Settings, exact: false },
+    ],
   },
 ];
 
@@ -65,17 +45,14 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname();
 
   const isActive = (href: string, exact: boolean) =>
-    exact
-      ? pathname === href
-      : pathname === href || pathname?.startsWith(href + "/");
+    pathname === href || (!exact && pathname?.startsWith(href + "/"));
 
   return (
     <>
-      {/* Mobile overlay — always rendered, fade in/out */}
       <div
         className={cn(
-          "fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 lg:hidden print:hidden transition-opacity duration-300 ease-in-out will-change-[opacity]",
-          isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+          "fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm transition-opacity duration-300 lg:hidden print:hidden",
+          isOpen ? "opacity-100" : "pointer-events-none opacity-0"
         )}
         onClick={onClose}
         aria-hidden="true"
@@ -83,79 +60,75 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-64 transform transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform lg:translate-x-0 lg:fixed lg:z-auto print:hidden",
-          "bg-slate-900 border-r border-slate-800/80 flex flex-col",
-          isOpen ? "translate-x-0" : "-translate-x-full"
+          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-slate-950 text-slate-300 transition-[transform,visibility] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] lg:visible lg:translate-x-0 print:hidden",
+          isOpen ? "visible translate-x-0" : "invisible -translate-x-full"
         )}
       >
-        {/* ── Brand header ──────────────────────────────────────────── */}
-        <div className="flex items-center justify-between h-16 px-5 border-b border-slate-800/80 shrink-0">
-          <BrandLogo
-            size="xs"
-            theme="dark"
-            showBadge={true}
-            href="/dashboard"
-            onClick={onClose}
-          />
+        <div className="flex h-16 shrink-0 items-center justify-between px-5">
+          <BrandLogo size="xs" theme="dark" showBadge={false} href="/dashboard" onClick={onClose} />
           <button
             onClick={onClose}
-            className="lg:hidden p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+            className="rounded-lg p-2 text-slate-300 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
+            aria-label="Close menu"
           >
-            <X className="w-4 h-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* ── Navigation ────────────────────────────────────────────── */}
-        <nav
-          className="flex-1 px-3 py-5 space-y-0.5 overflow-y-auto"
-          aria-label="Sidebar navigation"
-        >
-          <p className="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-3">
-            Menu
-          </p>
-          {navigation.map((item) => {
-            const active = isActive(item.href, item.exact);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onClose}
-                className={cn(
-                  "group flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150",
-                  active
-                    ? "bg-emerald-500/15 text-emerald-400 shadow-sm"
-                    : "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
-                )}
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className={cn(
-                      "w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-150 shrink-0",
-                      active
-                        ? "bg-emerald-500/20 text-emerald-400"
-                        : "bg-slate-800 text-slate-400 group-hover:bg-slate-700 group-hover:text-slate-200"
-                    )}
-                  >
-                    <item.icon className="w-4 h-4" />
-                  </div>
-                  <span>{item.name}</span>
-                </div>
-                {active && (
-                  <ChevronRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                )}
-              </Link>
-            );
-          })}
+        <nav className="flex-1 space-y-7 overflow-y-auto px-3 py-5" aria-label="Main">
+          {groups.map((group) => (
+            <div key={group.label}>
+              <p className="mb-2 px-3 text-xs font-medium text-slate-400">{group.label}</p>
+              <ul className="space-y-1">
+                {group.items.map((item) => {
+                  const active = isActive(item.href, item.exact);
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={onClose}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                          active ? "bg-white/10 text-white" : "hover:bg-white/5 hover:text-white"
+                        )}
+                      >
+                        {active && (
+                          <span
+                            className="absolute -left-3 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-citron"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <item.icon
+                          className={cn("h-[18px] w-[18px]", active ? "text-citron" : "text-slate-400")}
+                          aria-hidden="true"
+                        />
+                        {item.name}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </nav>
 
-        {/* ── Sign out footer ───────────────────────────────────────── */}
-        <div className="p-3 border-t border-slate-800/80 shrink-0">
+        <div className="shrink-0 space-y-3 p-3">
+          <Link
+            href="/dashboard/invoices/new?ai=1"
+            onClick={onClose}
+            className="panel-grid block rounded-2xl border border-white/10 bg-white/5 p-4 transition-colors hover:border-citron/40"
+          >
+            <Sparkles className="mb-3 h-5 w-5 text-citron" aria-hidden="true" />
+            <span className="block text-sm font-semibold text-white">Write it, don&apos;t fill it</span>
+            <span className="mt-1 block text-xs leading-relaxed text-slate-300">
+              Describe the job and let AI draft the invoice.
+            </span>
+          </Link>
           <SignOutButton>
-            <button className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:bg-red-500/10 hover:text-red-400 transition-all duration-150 group">
-              <div className="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center group-hover:bg-red-500/20 transition-colors shrink-0">
-                <LogOut className="w-4 h-4" />
-              </div>
-              Sign Out
+            <button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors hover:bg-white/5 hover:text-white">
+              <LogOut className="h-[18px] w-[18px] text-slate-400" aria-hidden="true" />
+              Sign out
             </button>
           </SignOutButton>
         </div>

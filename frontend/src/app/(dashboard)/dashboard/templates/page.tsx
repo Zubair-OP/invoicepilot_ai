@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Lock, Sparkles, Crown, Zap } from "lucide-react";
+import { Check, Lock } from "lucide-react";
 import Button from "@/components/ui/Button";
 import ErrorState from "@/components/ui/ErrorState";
+import PageHeader from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { getErrorMessage } from "@/lib/api";
 import { useToast } from "@/context/ToastContext";
@@ -12,7 +13,7 @@ import { useToast } from "@/context/ToastContext";
 interface TemplateVisual {
   id: string;
   name: string;
-  tier: "Free" | "Pro" | "Enterprise";
+  tier: "Free" | "Pro" | "Premium";
   tierKey: "free" | "pro" | "premium";
   color: string;
   description: string;
@@ -26,8 +27,8 @@ const TEMPLATE_META: TemplateVisual[] = [
     tier: "Free",
     tierKey: "free",
     color: "from-emerald-500 to-green-600",
-    description: "Traditional corporate layout with bordered table, clear hierarchy, and green accents.",
-    features: ["GST & Tax Breakdown", "Traditional Bordered Table", "Bank & Payment Details", "Free for All Users"],
+    description: "A traditional layout with a clear table and green accents.",
+    features: ["Tax breakdown", "Bordered item table", "Included in every plan"],
   },
   {
     id: "modern",
@@ -35,27 +36,26 @@ const TEMPLATE_META: TemplateVisual[] = [
     tier: "Pro",
     tierKey: "pro",
     color: "from-indigo-600 to-violet-600",
-    description: "Contemporary sans-serif aesthetic with floating header banner and sleek modern typography.",
-    features: ["Gradient Brand Banner", "Clean Sans-Serif Typography", "Highlight Badges", "Pro Plan Required"],
+    description: "A bold indigo header with clean, modern type.",
+    features: ["Colour header banner", "Sans-serif type", "Pro and Premium plans"],
   },
   {
     id: "minimal",
     name: "Enterprise Slate",
-    tier: "Enterprise",
+    tier: "Premium",
     tierKey: "premium",
     color: "from-slate-800 to-slate-950",
-    description: "High-end luxury monochrome design focused on precision, numbers, and clean grid structure.",
-    features: ["Ultra-Clean Minimalist Grid", "Monochrome Luxury Palette", "Compact Item Layout", "Enterprise / Premium Plan Required"],
+    description: "Black, white and precise. The numbers do the talking.",
+    features: ["Monochrome, monospaced type", "Compact item rows", "Premium plan"],
   },
 ];
 
 function TemplatesSkeleton() {
   return (
     <div className="max-w-6xl mx-auto space-y-8" role="status" aria-label="Loading templates">
-      <div className="h-40 sm:h-44 rounded-2xl bg-slate-800/95 p-6 sm:p-8 space-y-3">
-        <Skeleton className="h-6 w-40 rounded-full bg-slate-700/60" />
-        <Skeleton className="h-8 w-72 rounded-lg bg-slate-700/60" />
-        <Skeleton className="h-4 w-full max-w-xl rounded-md bg-slate-700/40" />
+      <div className="space-y-3">
+        <Skeleton className="h-8 w-44 rounded-lg" />
+        <Skeleton className="h-4 w-80 max-w-full rounded-md" />
       </div>
       <div className="grid md:grid-cols-3 gap-6">
         {Array.from({ length: 3 }).map((_, i) => (
@@ -142,7 +142,7 @@ export default function TemplatesPage() {
     if (!unlocked) {
       const ok = await confirmModal({
         title: `Unlock ${tpl.name}`,
-        message: `The "${tpl.name}" template is available exclusively on the ${tpl.tier} Plan.\n\nWould you like to view our subscription plans to upgrade and unlock all premium templates?`,
+        message: `The "${tpl.name}" template is part of the ${tpl.tier} plan. Do you want to see the plans?`,
         confirmText: `Upgrade to ${tpl.tier}`,
         cancelText: "Maybe Later",
         variant: "primary",
@@ -187,27 +187,10 @@ export default function TemplatesPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-8">
-      {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-gray-900 via-slate-800 to-gray-900 text-white p-6 sm:p-8 rounded-2xl shadow-xl">
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold text-green-400 border border-white/10">
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            Template Gallery
-          </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Invoice Design Templates</h2>
-          <p className="text-sm text-gray-300 max-w-xl">
-            Choose your preferred template style. All generated PDFs, emails, and previews will automatically use your selected design.
-          </p>
-        </div>
-
-        <div className="shrink-0 flex items-center gap-2 bg-white/5 border border-white/10 p-3 rounded-xl">
-          <Crown className="w-5 h-5 text-amber-400" aria-hidden="true" />
-          <div className="text-xs">
-            <p className="text-gray-400">Current Plan</p>
-            <p className="font-bold text-white capitalize">{userPlanKey} Tier</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Templates"
+        description="The one you pick is used for every PDF, email attachment and preview"
+      />
 
       {/* Templates Grid */}
       <div className="grid md:grid-cols-3 gap-6">
@@ -219,27 +202,21 @@ export default function TemplatesPage() {
           return (
             <div
               key={tpl.id}
-              className={`group relative flex flex-col justify-between bg-white rounded-2xl border-2 transition-all duration-300 shadow-sm hover:shadow-xl ${
+              className={`group relative flex flex-col justify-between bg-white rounded-2xl border-2 transition-all duration-300 shadow-card overflow-hidden ${
                 isSelected
-                  ? "border-green-600 ring-4 ring-green-600/10 shadow-green-100"
+                  ? "border-emerald-600"
                   : unlocked
                   ? "border-gray-200 hover:border-gray-400"
-                  : "border-gray-200 bg-gray-50/70 opacity-95 hover:border-amber-400"
+                  : "border-gray-200 hover:border-gray-400"
               }`}
             >
               {/* Top Banner & Status Badge */}
               <div className="p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <span
-                    className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${
-                      tpl.tier === "Free"
-                        ? "bg-green-100 text-green-700 border border-green-200"
-                        : tpl.tier === "Pro"
-                        ? "bg-indigo-100 text-indigo-700 border border-indigo-200"
-                        : "bg-slate-900 text-amber-300 border border-slate-700"
-                    }`}
+                    className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700`}
                   >
-                    {tpl.tier === "Free" ? "Free Tier" : tpl.tier === "Pro" ? "Pro Tier" : "Enterprise"}
+                    {tpl.tier}
                   </span>
 
                   {isSelected ? (
@@ -247,8 +224,8 @@ export default function TemplatesPage() {
                       <Check className="w-3.5 h-3.5 text-green-600" aria-hidden="true" /> Active
                     </span>
                   ) : !unlocked ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
-                      <Lock className="w-3 h-3 text-amber-600" aria-hidden="true" /> Locked
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600">
+                      <Lock className="w-3 h-3 text-slate-500" aria-hidden="true" /> Locked
                     </span>
                   ) : (
                     <span className="text-xs font-medium text-gray-500 group-hover:text-gray-900">
@@ -293,7 +270,7 @@ export default function TemplatesPage() {
                   </div>
 
                   {!unlocked && (
-                    <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px] flex flex-col items-center justify-center text-white gap-1.5 p-4 text-center">
+                    <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-[2px] flex flex-col items-center justify-center text-white gap-1.5 p-4 text-center">
                       <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
                         <Lock className="w-4 h-4 text-white" aria-hidden="true" />
                       </div>
@@ -341,10 +318,10 @@ export default function TemplatesPage() {
                 ) : (
                   <Button
                     size="md"
-                    className="w-full justify-center bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-sm border-0"
+                    className="w-full justify-center"
                     onClick={() => handleSelect(tpl)}
                   >
-                    <Zap className="w-3.5 h-3.5 mr-1" aria-hidden="true" /> Upgrade to {tpl.tier}
+                    Upgrade to {tpl.tier}
                   </Button>
                 )}
               </div>

@@ -8,11 +8,15 @@ const isPublicRoute = createRouteMatcher([
   "/api/webhooks(.*)",
 ]);
 
-export default clerkMiddleware(async (auth, req) => {
-  if (!isPublicRoute(req)) {
-    await auth.protect();
-  }
-});
+export default clerkMiddleware(
+  async (auth, req) => {
+    if (!isPublicRoute(req)) {
+      await auth.protect();
+    }
+  },
+  // Without these, signed-out visitors land on Clerk's own hosted page.
+  { signInUrl: "/login", signUpUrl: "/register" }
+);
 
 export const config = {
   matcher: [

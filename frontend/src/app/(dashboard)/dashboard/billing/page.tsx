@@ -7,6 +7,7 @@ import { Check, CreditCard, ExternalLink, RefreshCw, Sparkles, LayoutTemplate, S
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import ErrorState from "@/components/ui/ErrorState";
+import PageHeader from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import Badge from "@/components/ui/Badge";
 import { getErrorMessage } from "@/lib/api";
@@ -115,7 +116,7 @@ function BillingContent() {
           if (cancelled) return;
           setShowSuccessBanner(true);
           toast.success(
-            `🎉 Payment successful! You are now subscribed to the ${data?.plan?.name || "Premium"} plan.`
+            `Payment successful! You are now subscribed to the ${data?.plan?.name || "Premium"} plan.`
           );
         } else if (checkoutStatus === "cancelled") {
           toast.info("Checkout process was cancelled.");
@@ -205,13 +206,7 @@ function BillingContent() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">Billing & Subscription</h2>
-          <p className="text-sm text-gray-500 mt-1">Manage your plan, limits, and billing details</p>
-        </div>
-        <div className="flex items-center gap-2">
+      <PageHeader title="Billing" description="Your plan, usage and payment details">
           <Button
             variant="outline"
             size="sm"
@@ -223,19 +218,18 @@ function BillingContent() {
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             Sync with Stripe
           </Button>
-        </div>
-      </div>
+      </PageHeader>
 
       {/* Celebration Banner after successful checkout */}
       {showSuccessBanner && billing && (
-        <div className="bg-gradient-to-r from-emerald-600 via-green-600 to-teal-700 text-white p-6 rounded-2xl shadow-lg relative overflow-hidden">
+        <div className="panel-grid bg-slate-950 text-white p-6 rounded-3xl relative overflow-hidden">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-xs font-bold text-white mb-1">
                 <ShieldCheck className="w-4 h-4" aria-hidden="true" /> Subscription Active
               </div>
-              <h3 className="text-xl sm:text-2xl font-extrabold">
-                🎉 Welcome to the {billing.plan.name} Plan!
+              <h3 className="text-xl sm:text-2xl font-bold">
+                Welcome to the {billing.plan.name} Plan!
               </h3>
               <p className="text-sm text-green-100 max-w-xl">
                 Your payment was verified. All {billing.plan.limits.templatesAllowed.length} design templates, higher AI limits, {billing.plan.limits.customReminderInterval ? "custom email reminder intervals, " : ""}and invoicing capabilities are now unlocked and ready to use.
@@ -262,7 +256,7 @@ function BillingContent() {
       {billing && (
         <Card>
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold text-gray-900">Current Plan</h3>
+            <h3 className="font-semibold text-gray-900">Current plan</h3>
             <div className="flex items-center gap-2">
               {billing.subscription && (
                 <Button variant="outline" size="sm" onClick={handlePortal} loading={portalLoading} loadingText="Opening...">
@@ -286,8 +280,8 @@ function BillingContent() {
             <div>
               <p className="text-sm text-gray-500">Status</p>
               <div className="mt-1">
-                <Badge variant={billing.subscription?.status === "active" ? "success" : "warning"}>
-                  {billing.subscription?.status ? billing.subscription.status.toUpperCase() : "ACTIVE (FREE)"}
+                <Badge className="capitalize" variant={!billing.subscription || billing.subscription.status === "active" ? "success" : "warning"}>
+                  {billing.subscription?.status ? billing.subscription.status : "Active"}
                 </Badge>
               </div>
             </div>
@@ -300,25 +294,25 @@ function BillingContent() {
                 href="/dashboard/templates"
                 className="text-xs text-green-600 hover:text-green-700 font-medium inline-flex items-center gap-1 mt-1"
               >
-                Configure Templates &rarr;
+                Choose a template &rarr;
               </Link>
             </div>
             <div>
-              <p className="text-sm text-gray-500">Email Automation</p>
+              <p className="text-sm text-gray-500">Reminders</p>
               <div className="mt-1">
                 {billing.plan.limits.customReminderInterval ? (
                   <span className="inline-flex items-center gap-1 text-sm font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/80">
-                    <Crown className="w-3.5 h-3.5 text-amber-600 fill-amber-500" aria-hidden="true" /> Custom Frequency
+                    <Crown className="w-3.5 h-3.5 text-amber-600 fill-amber-500" aria-hidden="true" /> Custom schedule
                   </span>
                 ) : (
-                  <span className="text-sm font-medium text-gray-700">Daily Sweeps (24h)</span>
+                  <span className="text-sm font-medium text-gray-700">Once a day</span>
                 )}
               </div>
               <Link
                 href="/dashboard/settings"
                 className="text-xs text-green-600 hover:text-green-700 font-medium inline-flex items-center gap-1 mt-1"
               >
-                Configure Automation &rarr;
+                Reminder settings &rarr;
               </Link>
             </div>
           </div>
@@ -330,7 +324,7 @@ function BillingContent() {
         <Card>
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="font-semibold text-gray-900">Current Period Usage</h3>
+              <h3 className="font-semibold text-gray-900">Usage this month</h3>
               <p className="text-xs text-gray-500 mt-0.5">Track your monthly plan consumption</p>
             </div>
           </div>
@@ -343,15 +337,15 @@ function BillingContent() {
               };
               const label = labelMap[key] || key;
               const percent = usage.unlimited ? 0 : Math.min((usage.usage / usage.limit) * 100, 100);
-              const barColor = percent >= 100 ? "bg-rose-500" : percent >= 80 ? "bg-amber-500" : "bg-emerald-500";
+              const barColor = percent >= 100 ? "bg-rose-500" : percent >= 80 ? "bg-amber-500" : "bg-emerald-600";
 
               return (
-                <div key={key} className="p-4 bg-white border border-gray-200 rounded-xl shadow-sm space-y-2">
+                <div key={key} className="p-4 bg-slate-50 rounded-xl space-y-2">
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-semibold text-gray-500">{label}</p>
                     {!usage.unlimited && (
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                           percent >= 100 ? "bg-rose-100 text-rose-700" : "bg-gray-100 text-gray-700"
                         }`}
                       >
@@ -359,7 +353,7 @@ function BillingContent() {
                       </span>
                     )}
                   </div>
-                  <p className="text-2xl font-black text-gray-900">
+                  <p className="text-2xl font-bold tracking-tight text-gray-900">
                     {usage.unlimited ? "Unlimited" : `${usage.usage} / ${usage.limit}`}
                   </p>
                   {!usage.unlimited ? (
@@ -381,7 +375,7 @@ function BillingContent() {
 
       {/* Plans */}
       <div>
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Available Plans</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Plans</h3>
         <div className="grid md:grid-cols-3 gap-6">
           {plans.map((plan) => {
             const isCurrent = billing?.plan.key === plan.key;
@@ -389,7 +383,7 @@ function BillingContent() {
               <Card
                 key={plan.key}
                 className={`relative flex flex-col justify-between ${
-                  isCurrent ? "ring-2 ring-green-500 shadow-md" : ""
+                  isCurrent ? "ring-2 ring-emerald-600" : ""
                 }`}
               >
                 {isCurrent && (
@@ -425,14 +419,14 @@ function BillingContent() {
                       {plan.limits.customReminderInterval ? (
                         <>
                           <Crown className="w-4 h-4 text-amber-500 fill-amber-500 shrink-0" aria-hidden="true" />
-                          <span className="text-amber-900 font-semibold bg-amber-50/80 px-1.5 py-0.5 rounded border border-amber-200/60">
-                            Custom Reminder Cadence (1h–12h)
+                          <span>
+                            Custom reminder schedule
                           </span>
                         </>
                       ) : (
                         <>
                           <Check className="w-4 h-4 text-gray-400 shrink-0" aria-hidden="true" />
-                          <span className="text-gray-500">Standard Reminders (Daily 24h)</span>
+                          <span className="text-gray-500">Daily reminder check</span>
                         </>
                       )}
                     </li>
@@ -443,7 +437,7 @@ function BillingContent() {
                   {!isCurrent && plan.checkoutEnabled && (
                     <Button
                       className="w-full"
-                      variant={plan.key === "pro" || plan.key === "premium" ? "primary" : "outline"}
+                      variant="primary"
                       onClick={() => handleCheckout(plan.key)}
                       loading={checkoutLoading === plan.key}
                       loadingText="Preparing secure checkout..."

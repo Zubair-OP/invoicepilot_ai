@@ -8,6 +8,8 @@ import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import Textarea from "@/components/ui/Textarea";
 import ErrorState from "@/components/ui/ErrorState";
+import PageHeader from "@/components/ui/PageHeader";
+import { currencyOptions } from "@/lib/currencies";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/context/ToastContext";
 import { getErrorMessage } from "@/lib/api";
@@ -102,22 +104,18 @@ export default function SettingsPage() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">Settings</h2>
-          <p className="text-sm text-gray-500 mt-1">Configure your business profile, sender email, and invoice defaults</p>
-        </div>
+      <PageHeader title="Settings" description="Your business details, invoice defaults and reminders">
         <Button onClick={handleSave} loading={saving} loadingText="Saving settings...">
           <Save className="w-4 h-4 mr-2" />
           Save Settings
         </Button>
-      </div>
+      </PageHeader>
 
       {/* Business Information */}
       <Card>
         <div className="flex items-center gap-2 mb-4">
-          <Building2 className="w-5 h-5 text-green-600" />
-          <h3 className="font-semibold text-gray-900">Business Profile & Contact</h3>
+          <Building2 className="w-5 h-5 text-emerald-700" />
+          <h2 className="text-lg font-semibold text-gray-900">Business profile</h2>
         </div>
         <div className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
@@ -135,7 +133,7 @@ export default function SettingsPage() {
                 onChange={(e) => setSettings({ ...settings, businessEmail: e.target.value })}
                 placeholder="contact@yourdomain.com"
               />
-              <p className="text-[11px] text-gray-500 mt-1">
+              <p className="text-xs text-gray-500 mt-1">
                 Emails to your clients will appear from this business name and all client replies will go to this email.
               </p>
             </div>
@@ -166,11 +164,11 @@ export default function SettingsPage() {
         </div>
       </Card>
 
-      {/* Invoice Defaults */}
+      {/* Invoice defaults */}
       <Card>
         <div className="flex items-center gap-2 mb-4">
-          <FileText className="w-5 h-5 text-green-600" />
-          <h3 className="font-semibold text-gray-900">Invoice Defaults</h3>
+          <FileText className="w-5 h-5 text-emerald-700" />
+          <h2 className="text-lg font-semibold text-gray-900">Invoice defaults</h2>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
           <Select
@@ -178,21 +176,14 @@ export default function SettingsPage() {
             id="currency"
             value={settings.defaultCurrency}
             onChange={(e) => setSettings({ ...settings, defaultCurrency: e.target.value })}
-            options={[
-              { value: "USD", label: "USD ($)" },
-              { value: "INR", label: "INR (₹)" },
-              { value: "EUR", label: "EUR (€)" },
-              { value: "GBP", label: "GBP (£)" },
-              { value: "CAD", label: "CAD ($)" },
-              { value: "AUD", label: "AUD ($)" },
-            ]}
+            options={currencyOptions(settings.defaultCurrency)}
           />
           <Input
             label="Payment Terms (days)"
             type="number"
             min="0"
             value={settings.defaultPaymentTermsDays}
-            onChange={(e) => setSettings({ ...settings, defaultPaymentTermsDays: parseInt(e.target.value) || 30 })}
+            onChange={(e) => setSettings({ ...settings, defaultPaymentTermsDays: Math.max(parseInt(e.target.value) || 0, 0) })}
           />
           <Input
             label="Invoice Prefix"
@@ -217,8 +208,8 @@ export default function SettingsPage() {
       {/* Payment Reminders */}
       <Card>
         <div className="flex items-center gap-2 mb-4">
-          <Bell className="w-5 h-5 text-amber-500" />
-          <h3 className="font-semibold text-gray-900">Automated Payment Reminders</h3>
+          <Bell className="w-5 h-5 text-emerald-700" />
+          <h2 className="text-lg font-semibold text-gray-900">Payment reminders</h2>
         </div>
         <div className="space-y-4">
           <label className="flex items-center gap-3 cursor-pointer">
@@ -226,7 +217,7 @@ export default function SettingsPage() {
               type="checkbox"
               checked={settings.reminders.enabled}
               onChange={(e) => setSettings({ ...settings, reminders: { ...settings.reminders, enabled: e.target.checked } })}
-              className="w-4 h-4 text-green-600 rounded border-gray-300 focus:ring-green-500"
+              className="w-4 h-4 accent-emerald-700"
             />
             <span className="text-sm font-medium text-gray-700">Enable automatic payment reminders for overdue invoices</span>
           </label>
@@ -240,7 +231,7 @@ export default function SettingsPage() {
                     Check Frequency
                   </label>
                   {!isPremium && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">
                       <Crown className="w-3 h-3" />
                       Premium Feature
                     </span>
@@ -266,7 +257,7 @@ export default function SettingsPage() {
                     { value: "1440", label: "Daily / Every 24 Hours (Default)" },
                   ]}
                 />
-                <p className="text-[11px] text-gray-500 mt-1">
+                <p className="text-xs text-gray-500 mt-1">
                   {isPremium
                     ? "Choose how often the system sweeps your active invoices to check and dispatch due payment reminders."
                     : "Free & Pro plans check invoices once per day (Every 24 Hours). Upgrade to Premium to check as frequently as every hour."}
@@ -279,4 +270,3 @@ export default function SettingsPage() {
     </div>
   );
 }
-

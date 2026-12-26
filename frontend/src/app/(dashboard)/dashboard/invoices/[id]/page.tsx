@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
-import { ArrowLeft, DollarSign, Download, Mail, Trash2, Printer, Ban } from "lucide-react";
+import { Ban, CheckCircle2, Download, Mail, Printer, RotateCcw, Trash2 } from "lucide-react";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import ErrorState from "@/components/ui/ErrorState";
+import PageHeader from "@/components/ui/PageHeader";
+import StatusPill from "@/components/ui/StatusPill";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { formatCurrency, formatDate, getStatusColor } from "@/lib/utils";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import { getErrorMessage } from "@/lib/api";
 import { useProgressiveStatus } from "@/hooks/useProgressiveStatus";
 import type { Invoice } from "@/types";
@@ -185,113 +186,84 @@ export default function InvoiceDetailPage() {
   if (!invoice) return <div className="text-center py-12 text-gray-500">Invoice not found</div>;
 
   const busy = action !== null;
+  const isOpen = invoice.status === "SENT" || invoice.status === "OVERDUE";
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 print:m-0 print:p-0 print:max-w-none print:space-y-0">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
-        <div className="flex items-center gap-4">
-          <Link href="/dashboard/invoices" className="p-2 rounded-lg hover:bg-gray-100" aria-label="Back to invoices">
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
-          <div>
-            <h2 className="text-2xl font-bold text-gray-900">{invoice.invoiceNumber}</h2>
-            <p className="text-sm text-gray-500">Created {formatDate(invoice.createdAt)}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 sm:ml-0 ml-14">
-          <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(invoice.status)}`}>
-            {invoice.status}
+      <PageHeader
+        title={invoice.invoiceNumber}
+        backHref="/dashboard/invoices"
+        backLabel="Invoices"
+        description={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <StatusPill status={invoice.status} />
+            {formatCurrency(invoice.total, invoice.currency)}, created {formatDate(invoice.createdAt)}
           </span>
-        </div>
-      </div>
+        }
+      >
+        {invoice.status === "DRAFT" && (
+          <Button onClick={() => handleAction("email")} loading={action === "email"} loadingText="Sending..." disabled={busy}>
+            <Mail className="w-4 h-4 mr-2" />
+            Send by email
+          </Button>
+        )}
+        {isOpen && (
+          <Button onClick={() => handleAction("pay")} loading={action === "pay"} loadingText="Saving..." disabled={busy}>
+            <CheckCircle2 className="w-4 h-4 mr-2" />
+            Mark as paid
+          </Button>
+        )}
+        {invoice.status === "CANCELLED" && (
+          <Button onClick={() => handleAction("unvoid")} loading={action === "unvoid"} loadingText="Restoring..." disabled={busy}>
+            <RotateCcw className="w-4 h-4 mr-2" />
+            Restore invoice
+          </Button>
+        )}
+      </PageHeader>
 
-      {/* Actions — shown only based on invoice status */}
-      <Card className="print:hidden">
-        <div className="flex flex-wrap gap-2 items-center">
-          {/* ── DRAFT: send email (marks as SENT), download, delete ── */}
-          {invoice.status === "DRAFT" && (<>
-            <Button onClick={() => handleAction("email")} loading={action === "email"} loadingText="Sending invoice...">
-              <Mail className="w-4 h-4 mr-2" />
-              Send via Email
-            </Button>
-            <Button variant="outline" onClick={handleDownloadPdf} loading={action === "download"} loadingText="Preparing PDF...">
-              <Download className="w-4 h-4 mr-2" />
-              Download PDF
-            </Button>
-            <Button variant="outline" onClick={() => window.print()} disabled={busy}>
-              <Printer className="w-4 h-4 mr-2" />Print
-            </Button>
-            <Button variant="danger" onClick={() => handleAction("delete")} disabled={busy}>
-              <Trash2 className="w-4 h-4 mr-2" />Delete Draft
-            </Button>
-          </>)} 
-
-          {/* ── SENT / OVERDUE: can pay, resend email, download, void ── */}
-          {(invoice.status === "SENT" || invoice.status === "OVERDUE") && (<>
-            <Button onClick={() => handleAction("pay")} loading={action === "pay"} loadingText="Marking as paid...">
-              <DollarSign className="w-4 h-4 mr-2" />Mark as Paid
-            </Button>
-            <Button variant="outline" onClick={() => handleAction("email")} loading={action === "email"} loadingText="Sending...">
-              <Mail className="w-4 h-4 mr-2" />
-              {invoice.status === "OVERDUE" ? "Send Reminder" : "Resend Email"}
-            </Button>
-            <Button variant="outline" onClick={handleDownloadPdf} loading={action === "download"} loadingText="Preparing PDF...">
-              <Download className="w-4 h-4 mr-2" />
-              Download PDF
-            </Button>
-            <Button variant="outline" onClick={() => window.print()} disabled={busy}>
-              <Printer className="w-4 h-4 mr-2" />Print
-            </Button>
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
+        {invoice.status === "DRAFT" && (
+          <Button variant="outline" onClick={() => handleAction("send")} loading={action === "send"} loadingText="Saving..." disabled={busy}>
+            Mark as sent
+          </Button>
+        )}
+        {isOpen && (
+          <Button variant="outline" onClick={() => handleAction("email")} loading={action === "email"} loadingText="Sending..." disabled={busy}>
+            <Mail className="w-4 h-4 mr-2" />
+            {invoice.status === "OVERDUE" ? "Send reminder" : "Resend email"}
+          </Button>
+        )}
+        <Button variant="outline" onClick={handleDownloadPdf} loading={action === "download"} loadingText="Preparing PDF..." disabled={busy}>
+          <Download className="w-4 h-4 mr-2" />
+          Download PDF
+        </Button>
+        <Button variant="outline" onClick={() => window.print()} disabled={busy}>
+          <Printer className="w-4 h-4 mr-2" />
+          Print
+        </Button>
+        {invoice.status === "DRAFT" ? (
+          <Button variant="danger" onClick={() => handleAction("delete")} disabled={busy}>
+            <Trash2 className="w-4 h-4 mr-2" />
+            Delete draft
+          </Button>
+        ) : (
+          invoice.status !== "CANCELLED" && (
             <Button variant="danger" onClick={() => handleAction("void")} disabled={busy}>
-              <Ban className="w-4 h-4 mr-2" />Void Invoice
+              <Ban className="w-4 h-4 mr-2" />
+              Void
             </Button>
-          </>)} 
-
-          {/* ── PAID: download & void only — no email, no re-pay ── */}
-          {invoice.status === "PAID" && (<>
-            <Button variant="outline" onClick={handleDownloadPdf} loading={action === "download"} loadingText="Preparing PDF...">
-              <Download className="w-4 h-4 mr-2" />
-              Download PDF
-            </Button>
-            <Button variant="outline" onClick={() => window.print()} disabled={busy}>
-              <Printer className="w-4 h-4 mr-2" />Print
-            </Button>
-            <Button variant="danger" onClick={() => handleAction("void")} disabled={busy}>
-              <Ban className="w-4 h-4 mr-2" />Void Invoice
-            </Button>
-          </>)} 
-
-          {/* ── CANCELLED: show restore button prominently + download ── */}
-          {invoice.status === "CANCELLED" && (<>
-            <span className="text-sm text-orange-600 font-medium mr-2">⚠ This invoice has been voided</span>
-            <Button
-              onClick={() => handleAction("unvoid")}
-              loading={action === "unvoid"}
-              loadingText="Restoring..."
-              className="bg-emerald-600 hover:bg-emerald-700 text-white"
-            >
-              ↩ Restore Invoice
-            </Button>
-            <Button variant="outline" onClick={handleDownloadPdf} loading={action === "download"} loadingText="Preparing PDF...">
-              <Download className="w-4 h-4 mr-2" />
-              Download PDF
-            </Button>
-            <Button variant="outline" onClick={() => window.print()} disabled={busy}>
-              <Printer className="w-4 h-4 mr-2" />Print
-            </Button>
-          </>)} 
-
-        </div>
+          )
+        )}
         {slowStatus && (
-          <p className="mt-3 text-xs text-gray-500" role="status">
+          <p className="w-full text-sm text-slate-500" role="status">
             {slowStatus}
           </p>
         )}
-      </Card>
+      </div>
 
       {/* Invoice Preview (Dynamically styled by selected template) */}
       <Card className="invoice-print-root print:p-0 print:shadow-none print:border-none print:rounded-none print:bg-transparent">
-        <div className={`invoice-print-document p-8 rounded-xl border transition-all duration-300 ${
+        <div className={`invoice-print-document p-5 sm:p-8 rounded-xl border transition-all duration-300 ${
           templateId === "modern"
             ? "bg-white border-indigo-100 shadow-sm"
             : templateId === "minimal"
@@ -305,7 +277,7 @@ export default function InvoiceDetailPage() {
                 <h1 className="text-3xl font-extrabold tracking-tight">INVOICE</h1>
                 <p className="text-indigo-100 text-sm mt-0.5">#{invoice.invoiceNumber}</p>
               </div>
-              <div className="text-right text-xs space-y-1">
+              <div className="sm:text-right text-xs space-y-1">
                 <p className="text-indigo-100">Issued: <span className="font-semibold text-white">{formatDate(invoice.issuedAt)}</span></p>
                 {invoice.dueDate && (
                   <p className="text-indigo-100">Due: <span className="font-semibold text-white">{formatDate(invoice.dueDate)}</span></p>
@@ -321,7 +293,7 @@ export default function InvoiceDetailPage() {
                 <h1 className="text-2xl font-black tracking-widest text-slate-900">INVOICE</h1>
                 <p className="text-xs text-slate-500 mt-1">NO: {invoice.invoiceNumber}</p>
               </div>
-              <div className="text-right text-xs space-y-1 text-slate-600">
+              <div className="sm:text-right text-xs space-y-1 text-slate-600">
                 <p>DATE: <span className="font-bold text-slate-900">{formatDate(invoice.issuedAt)}</span></p>
                 {invoice.dueDate && (
                   <p>DUE: <span className="font-bold text-slate-900">{formatDate(invoice.dueDate)}</span></p>
@@ -337,7 +309,7 @@ export default function InvoiceDetailPage() {
                 <h1 className="text-2xl font-bold text-green-600">INVOICE</h1>
                 <p className="text-gray-500 mt-1">#{invoice.invoiceNumber}</p>
               </div>
-              <div className="text-right text-sm">
+              <div className="sm:text-right text-sm">
                 <p className="text-gray-500">Date: {formatDate(invoice.issuedAt)}</p>
                 {invoice.dueDate && (
                   <p className="text-gray-500">Due: {formatDate(invoice.dueDate)}</p>

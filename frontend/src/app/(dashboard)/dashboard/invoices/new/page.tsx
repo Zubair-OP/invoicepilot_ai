@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { ArrowLeft, Plus, Trash2, Sparkles, Save } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Plus, Trash2, Sparkles, Save } from "lucide-react";
 import Link from "next/link";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import Textarea from "@/components/ui/Textarea";
+import PageHeader from "@/components/ui/PageHeader";
+import { currencyOptions } from "@/lib/currencies";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/context/ToastContext";
 import { formatCurrency } from "@/lib/utils";
@@ -22,8 +24,20 @@ interface InvoiceItem {
   unitPrice: number;
 }
 
-export default function NewInvoicePage() {
+const fieldClass =
+  "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 transition-colors placeholder:text-slate-500 hover:border-slate-300 focus:border-emerald-600 focus:outline-none focus:ring-4 focus:ring-emerald-600/10";
+
+/** A date `days` from today as the local YYYY-MM-DD a date input expects. */
+function dateInDays(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function NewInvoiceForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,7 +45,7 @@ export default function NewInvoicePage() {
   const [saving, setSaving] = useState(false);
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
-  const [showAi, setShowAi] = useState(false);
+  const [showAi, setShowAi] = useState(searchParams?.get("ai") === "1");
   const slowStatus = useProgressiveStatus(aiLoading);
 
   const [form, setForm] = useState({
@@ -48,15 +62,24 @@ export default function NewInvoicePage() {
     async function load() {
       setLoading(true);
       setCustomersError(false);
-      try {
-        const { api } = await import("@/lib/api");
-        const res = await api.getCustomers({ limit: "100" });
-        if (res.success) setCustomers(res.data);
-      } catch {
-        setCustomersError(true);
-      } finally {
-        setLoading(false);
+      const { api } = await import("@/lib/api");
+      const [customersRes, settingsRes] = await Promise.allSettled([
+        api.getCustomers({ limit: "100" }),
+        api.getSettings(),
+      ]);
+      if (customersRes.status === "fulfilled") setCustomers(customersRes.value.data);
+      else setCustomersError(true);
+      // Start from the defaults saved in Settings.
+      if (settingsRes.status === "fulfilled" && settingsRes.value.data) {
+        const { defaultCurrency, defaultPaymentTermsDays, defaultTaxComponents } = settingsRes.value.data;
+        setForm((prev) => ({
+          ...prev,
+          currency: defaultCurrency || prev.currency,
+          dueDate: dateInDays(defaultPaymentTermsDays ?? 30),
+          taxComponents: (defaultTaxComponents ?? []).map(({ name, rate }) => ({ name, rate })),
+        }));
       }
+      setLoading(false);
     }
     load();
   }, []);
@@ -99,7 +122,7 @@ export default function NewInvoicePage() {
           taxComponents: draft.taxComponents || [],
           discount: draft.discount || 0,
           notes: draft.notes || "",
-          dueDate: draft.dueDate ? draft.dueDate.split("T")[0] : "",
+          dueDate: draft.dueDate ? draft.dueDate.split("T")[0] : prev.dueDate,
         }));
         setShowAi(false);
         toast.success("Invoice fields filled with AI successfully!");
@@ -118,6 +141,14 @@ export default function NewInvoicePage() {
     }
     if (form.items.some((item) => !item.description.trim())) {
       toast.error("Please fill in all item descriptions");
+      return;
+    }
+    if (form.items.some((item) => !(item.quantity > 0))) {
+      toast.error("Quantities must be more than zero");
+      return;
+    }
+    if (total < 0) {
+      toast.error("The discount is larger than the invoice total");
       return;
     }
     setSaving(true);
@@ -188,52 +219,51 @@ export default function NewInvoicePage() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link href="/dashboard/invoices" className="p-2 rounded-lg hover:bg-gray-100">
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
-          <div>
-            <h2 className="text-2xl font-bold text-gray-900">New Invoice</h2>
-            <p className="text-sm text-gray-500">Create a new invoice</p>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setShowAi(!showAi)}>
-            <Sparkles className="w-4 h-4 mr-2" />
-            Fill with AI
-          </Button>
-          <Button onClick={handleSave} loading={saving} loadingText="Saving invoice...">
-            <Save className="w-4 h-4 mr-2" />
-            Save Invoice
-          </Button>
-        </div>
-      </div>
+      <PageHeader title="New invoice" backHref="/dashboard/invoices" backLabel="Invoices">
+        <Button variant="outline" onClick={() => setShowAi(!showAi)} aria-expanded={showAi}>
+          <Sparkles className="w-4 h-4 mr-2" />
+          Fill with AI
+        </Button>
+        <Button onClick={handleSave} loading={saving} loadingText="Saving...">
+          <Save className="w-4 h-4 mr-2" />
+          Save invoice
+        </Button>
+      </PageHeader>
 
       {/* AI Panel */}
       {showAi && (
-        <Card className="border-green-200 bg-green-50/50">
-          <h3 className="font-semibold text-gray-900 mb-2">AI Invoice Assistant</h3>
-          <p className="text-sm text-gray-600 mb-3">
-            Describe your invoice in plain English and AI will fill the form fields.
-          </p>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder="e.g., Invoice for Acme Corp for 5 laptops at $45,000 each, 18% GST, due on 30th August"
+        <section className="panel-grid rounded-3xl bg-slate-950 p-5 sm:p-7">
+          <label htmlFor="ai-prompt" className="font-display text-xl font-semibold text-white">
+            Who is it for, and what did you do?
+          </label>
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <textarea
+              id="ai-prompt"
+              rows={2}
+              placeholder="Invoice Acme Corp for 5 laptops at $900 each, 18% GST, due in 14 days"
               value={aiPrompt}
               onChange={(e) => setAiPrompt(e.target.value)}
-              className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-              onKeyDown={(e) => e.key === "Enter" && handleAiGenerate()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleAiGenerate();
+                }
+              }}
+              className="flex-1 resize-none rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-white placeholder:text-slate-300 focus:border-citron focus:outline-none"
             />
-            <Button onClick={handleAiGenerate} loading={aiLoading} loadingText="Generating with AI...">
-              Generate
-            </Button>
+            <button
+              onClick={handleAiGenerate}
+              disabled={aiLoading}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-citron px-5 py-3 text-sm font-semibold text-slate-950 transition-colors hover:bg-citron-dark disabled:opacity-60"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              {aiLoading ? "Drafting..." : "Draft invoice"}
+            </button>
           </div>
-          {slowStatus && (
-            <p className="mt-2 text-xs text-gray-500" role="status">{slowStatus}</p>
-          )}
-        </Card>
+          <p className="mt-3 text-sm text-slate-300" role="status">
+            {slowStatus || "You can check and change everything before saving."}
+          </p>
+        </section>
       )}
 
       <div className="grid lg:grid-cols-3 gap-6">
@@ -241,9 +271,9 @@ export default function NewInvoicePage() {
         <div className="lg:col-span-2 space-y-6">
           {/* Customer */}
           <Card>
-            <h3 className="font-semibold text-gray-900 mb-4">Customer</h3>
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">Customer</h2>
             <Select
-              label="Select Customer"
+              label="Bill to"
               id="customerId"
               value={form.customerId}
               onChange={(e) => setForm({ ...form, customerId: e.target.value })}
@@ -275,62 +305,62 @@ export default function NewInvoicePage() {
           {/* Items */}
           <Card>
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-semibold text-gray-900">Line Items</h3>
+              <h2 className="text-lg font-semibold text-gray-900">Line items</h2>
               <Button variant="outline" size="sm" onClick={addItem}>
                 <Plus className="w-4 h-4 mr-1" />
                 Add Item
               </Button>
             </div>
-            <div className="space-y-3">
+            <div className="mb-2 hidden grid-cols-[1fr_5rem_8rem_7rem_2.25rem] gap-3 text-xs font-medium text-slate-500 sm:grid">
+              <span>Description</span>
+              <span>Qty</span>
+              <span>Unit price</span>
+              <span className="text-right">Amount</span>
+            </div>
+            <div className="space-y-4 sm:space-y-3">
               {form.items.map((item, index) => (
-                <div key={index} className="grid grid-cols-12 gap-2 items-end">
-                  <div className="col-span-5">
-                    {index === 0 && <label className="block text-xs text-gray-500 mb-1">Description</label>}
-                    <input
-                      type="text"
-                      placeholder="Item description"
-                      value={item.description}
-                      onChange={(e) => updateItem(index, "description", e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                    />
-                  </div>
-                  <div className="col-span-2">
-                    {index === 0 && <label className="block text-xs text-gray-500 mb-1">Qty</label>}
-                    <input
-                      type="number"
-                      min="1"
-                      value={item.quantity}
-                      onChange={(e) => updateItem(index, "quantity", parseInt(e.target.value) || 1)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                    />
-                  </div>
-                  <div className="col-span-2">
-                    {index === 0 && <label className="block text-xs text-gray-500 mb-1">Unit Price</label>}
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={item.unitPrice}
-                      onChange={(e) => updateItem(index, "unitPrice", parseFloat(e.target.value) || 0)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                    />
-                  </div>
-                  <div className="col-span-2">
-                    {index === 0 && <label className="block text-xs text-gray-500 mb-1">Amount</label>}
-                    <p className="py-2 text-sm font-medium text-gray-900">
-                      {formatCurrency(item.quantity * item.unitPrice, form.currency)}
-                    </p>
-                  </div>
-                  <div className="col-span-1">
-                    {index === 0 && <label className="block text-xs text-gray-500 mb-1">&nbsp;</label>}
-                    <button
-                      onClick={() => removeItem(index)}
-                      className="p-2 rounded hover:bg-red-50 text-red-500"
-                      disabled={form.items.length <= 1}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
+                <div
+                  key={index}
+                  className="grid grid-cols-[5rem_1fr_2.25rem] items-center gap-2 border-b border-slate-100 pb-4 last:border-0 last:pb-0 sm:grid-cols-[1fr_5rem_8rem_7rem_2.25rem] sm:gap-3 sm:border-0 sm:pb-0"
+                >
+                  <input
+                    type="text"
+                    aria-label={`Item ${index + 1} description`}
+                    placeholder="What are you billing for?"
+                    value={item.description}
+                    onChange={(e) => updateItem(index, "description", e.target.value)}
+                    className={`${fieldClass} col-span-3 sm:col-span-1`}
+                  />
+                  <input
+                    type="number"
+                    aria-label={`Item ${index + 1} quantity`}
+                    min="0"
+                    step="any"
+                    value={item.quantity || ""}
+                    onChange={(e) => updateItem(index, "quantity", parseFloat(e.target.value) || 0)}
+                    className={fieldClass}
+                  />
+                  <input
+                    type="number"
+                    aria-label={`Item ${index + 1} unit price`}
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={item.unitPrice || ""}
+                    onChange={(e) => updateItem(index, "unitPrice", parseFloat(e.target.value) || 0)}
+                    className={fieldClass}
+                  />
+                  <p className="order-last col-span-3 text-right text-sm font-semibold tabular-nums text-slate-900 sm:order-none sm:col-span-1">
+                    {formatCurrency(item.quantity * item.unitPrice, form.currency)}
+                  </p>
+                  <button
+                    onClick={() => removeItem(index)}
+                    aria-label={`Remove item ${index + 1}`}
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600 disabled:invisible"
+                    disabled={form.items.length <= 1}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               ))}
             </div>
@@ -338,18 +368,19 @@ export default function NewInvoicePage() {
 
           {/* Tax & Discount */}
           <Card>
-            <h3 className="font-semibold text-gray-900 mb-4">Tax & Discount</h3>
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">Tax and discount</h2>
             <div className="grid sm:grid-cols-2 gap-4">
               <Input
                 label="Discount"
                 type="number"
                 min="0"
                 step="0.01"
-                value={form.discount}
+                value={form.discount || ""}
+                placeholder="0.00"
                 onChange={(e) => setForm({ ...form, discount: parseFloat(e.target.value) || 0 })}
               />
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Tax Components</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Taxes</label>
                 <Button
                   variant="outline"
                   size="sm"
@@ -369,11 +400,11 @@ export default function NewInvoicePage() {
                       placeholder="Tax name"
                       value={tax.name}
                       onChange={(e) => {
-                        const taxes = [...form.taxComponents];
-                        taxes[i].name = e.target.value;
-                        setForm({ ...form, taxComponents: taxes });
+                        const taxComponents = form.taxComponents.map((t, j) => (j === i ? { ...t, name: e.target.value } : t));
+                        setForm({ ...form, taxComponents });
                       }}
-                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                      aria-label="Tax name"
+                      className={fieldClass}
                     />
                     <input
                       type="number"
@@ -382,15 +413,16 @@ export default function NewInvoicePage() {
                       max="100"
                       value={tax.rate}
                       onChange={(e) => {
-                        const taxes = [...form.taxComponents];
-                        taxes[i].rate = parseFloat(e.target.value) || 0;
-                        setForm({ ...form, taxComponents: taxes });
+                        const taxComponents = form.taxComponents.map((t, j) => (j === i ? { ...t, rate: parseFloat(e.target.value) || 0 } : t));
+                        setForm({ ...form, taxComponents });
                       }}
-                      className="w-24 px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                      aria-label="Tax rate in percent"
+                      className={`${fieldClass} max-w-24`}
                     />
                     <button
                       onClick={() => setForm({ ...form, taxComponents: form.taxComponents.filter((_, j) => j !== i) })}
-                      className="p-2 rounded hover:bg-red-50 text-red-500"
+                      aria-label={`Remove ${tax.name}`}
+                      className="rounded-lg p-2.5 text-slate-500 hover:bg-red-50 hover:text-red-600"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -415,7 +447,7 @@ export default function NewInvoicePage() {
         {/* Summary */}
         <div className="lg:col-span-1">
           <Card className="sticky top-24">
-            <h3 className="font-semibold text-gray-900 mb-4">Invoice Summary</h3>
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">Summary</h2>
             <div className="space-y-3">
               <div className="flex justify-between text-sm">
                 <span className="text-gray-500">Subtotal</span>
@@ -445,15 +477,10 @@ export default function NewInvoicePage() {
                 id="currency"
                 value={form.currency}
                 onChange={(e) => setForm({ ...form, currency: e.target.value })}
-                options={[
-                  { value: "USD", label: "USD - US Dollar" },
-                  { value: "INR", label: "INR - Indian Rupee" },
-                  { value: "EUR", label: "EUR - Euro" },
-                  { value: "GBP", label: "GBP - British Pound" },
-                ]}
+                options={currencyOptions(form.currency)}
               />
               <Input
-                label="Due Date"
+                label="Due date"
                 type="date"
                 value={form.dueDate}
                 onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
@@ -463,5 +490,13 @@ export default function NewInvoicePage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function NewInvoicePage() {
+  return (
+    <Suspense>
+      <NewInvoiceForm />
+    </Suspense>
   );
 }
