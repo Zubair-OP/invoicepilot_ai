@@ -69,6 +69,30 @@
   --color-green-600: #16a34a;
 }
 
+/* A band of light that travels around the sign-in card. */
+@property --glow-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes glow-spin {
+  to {
+    --glow-angle: 360deg;
+  }
+}
+
+.auth-glow {
+  background: conic-gradient(
+    from var(--glow-angle),
+    var(--color-slate-200) 0 55%,
+    var(--color-emerald-500) 75%,
+    var(--color-citron) 88%,
+    var(--color-slate-200)
+  );
+  animation: glow-spin 7s linear infinite;
+}
+
 @keyframes stamp {
   from {
     opacity: 0;
