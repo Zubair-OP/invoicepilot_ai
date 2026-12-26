@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import { useId } from "react";
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
 
@@ -15,8 +15,7 @@ export interface BrandLogoProps {
 }
 
 /**
- * World-Class Brand Icon for InvoicePilot AI
- * A supersonic pilot jet/origami wing fused with modern invoice geometry and an AI sparkle glow.
+ * InvoicePilot mark: a paper-plane wing over invoice lines.
  */
 export function BrandIcon({
   size = "md",
@@ -25,6 +24,8 @@ export function BrandIcon({
   size?: "xs" | "sm" | "md" | "lg" | "xl";
   className?: string;
 }) {
+  // Unique per logo: a shared id breaks when the first logo on the page is hidden.
+  const id = useId();
   const sizeMap = {
     xs: "w-6 h-6",
     sm: "w-8 h-8",
@@ -35,7 +36,7 @@ export function BrandIcon({
 
   return (
     <div
-      className={`relative flex items-center justify-center shrink-0 rounded-xl overflow-hidden transition-all duration-300 shadow-md shadow-emerald-950/10 group-hover:scale-105 group-hover:shadow-lg group-hover:shadow-emerald-500/25 ${sizeMap[size]} ${className}`}
+      className={`relative flex items-center justify-center shrink-0 rounded-xl overflow-hidden transition-all duration-300 ${sizeMap[size]} ${className}`}
     >
       <svg
         viewBox="0 0 48 48"
@@ -46,21 +47,20 @@ export function BrandIcon({
         <defs>
           {/* Main Background Gradient */}
           <linearGradient
-            id="ip-bg-grad"
+            id={`${id}ip-bg-grad`}
             x1="4"
             y1="4"
             x2="44"
             y2="44"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0%" stopColor="#059669" />
-            <stop offset="50%" stopColor="#10B981" />
-            <stop offset="100%" stopColor="#0D9488" />
+            <stop offset="0%" stopColor="#0F7A47" />
+            <stop offset="100%" stopColor="#0B6039" />
           </linearGradient>
 
           {/* Wing Accent Gradient */}
           <linearGradient
-            id="ip-wing-grad"
+            id={`${id}ip-wing-grad`}
             x1="12"
             y1="10"
             x2="38"
@@ -68,11 +68,11 @@ export function BrandIcon({
             gradientUnits="userSpaceOnUse"
           >
             <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="100%" stopColor="#E6FFFA" />
+            <stop offset="100%" stopColor="#EEF8F1" />
           </linearGradient>
 
           {/* Glow Shadow Filter */}
-          <filter id="ip-glow" x="-20%" y="-20%" width="140%" height="140%">
+          <filter id={`${id}ip-glow`} x="-20%" y="-20%" width="140%" height="140%">
             <feDropShadow
               dx="0"
               dy="2"
@@ -88,7 +88,7 @@ export function BrandIcon({
           width="48"
           height="48"
           rx="13"
-          fill="url(#ip-bg-grad)"
+          fill={`url(#${id}ip-bg-grad)`}
         />
 
         {/* Subtle Inner Border Shine */}
@@ -113,16 +113,16 @@ export function BrandIcon({
         />
 
         {/* The Supersonic "Pilot Wing" (Main Vector Graphic) */}
-        <g filter="url(#ip-glow)">
+        <g filter={`url(#${id}ip-glow)`}>
           {/* Main Top Flight Wing */}
           <path
             d="M37 11L11 23.5L22.5 27.5L37 11Z"
-            fill="url(#ip-wing-grad)"
+            fill={`url(#${id}ip-wing-grad)`}
           />
           {/* Underside Wing Fold (Adds 3D Depth) */}
           <path
             d="M22.5 27.5L25.5 35L29 29.5L37 11L22.5 27.5Z"
-            fill="#D1FAE5"
+            fill="#B0DFC2"
           />
           {/* Trailing Jet Edge Line */}
           <path
@@ -136,7 +136,7 @@ export function BrandIcon({
         {/* AI Sparkle Star (Top Right Energy Accent) */}
         <path
           d="M37 8C37 9.5 38.5 11 40 11C38.5 11 37 12.5 37 14C37 12.5 35.5 11 34 11C35.5 11 37 9.5 37 8Z"
-          fill="#FEF08A"
+          fill="#D4F65A"
         />
       </svg>
     </div>
@@ -180,14 +180,12 @@ export default function BrandLogo({
       {showText && (
         <div className="flex items-center gap-1.5">
           <span
-            className={`font-black ${
+            className={`font-display font-bold ${
               isDark ? "text-white" : "text-slate-900"
             } ${textSizeMap[size]}`}
           >
             Invoice
-            <span className="bg-gradient-to-r from-emerald-600 to-teal-500 bg-clip-text text-transparent">
-              Pilot
-            </span>
+            <span className={isDark ? "text-citron" : "text-emerald-700"}>Pilot</span>
           </span>
 
           {showBadge && (

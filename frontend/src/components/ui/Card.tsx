@@ -11,8 +11,8 @@ export default function Card({ className, padding = true, children, ...props }: 
   return (
     <div
       className={cn(
-        "bg-white rounded-xl border border-gray-200 shadow-sm",
-        padding && "p-6",
+        "bg-white rounded-2xl border border-slate-200/80 shadow-card",
+        padding && "p-5 sm:p-6",
         className
       )}
       {...props}

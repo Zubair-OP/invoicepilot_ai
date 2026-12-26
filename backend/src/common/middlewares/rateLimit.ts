@@ -143,7 +143,9 @@ export class RedisRateLimitStore implements Store {
 
 const stores: RedisRateLimitStore[] = [];
 
-function makeStore(prefix: string): RedisRateLimitStore {
+function makeStore(prefix: string): RedisRateLimitStore | undefined {
+  // `undefined` selects express-rate-limit's built-in in-memory store.
+  if (!env.REDIS_ENABLED) return undefined;
   const store = new RedisRateLimitStore(prefix);
   stores.push(store);
   return store;

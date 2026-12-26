@@ -36,7 +36,10 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
 
     let clerkId: string;
     try {
-      const payload = await verifyToken(token, { secretKey: env.CLERK_SECRET_KEY });
+      const payload = await verifyToken(token, {
+        secretKey: env.CLERK_SECRET_KEY,
+        jwtKey: env.CLERK_JWT_KEY,
+      });
       if (!payload.sub) {
         throw new UnauthorizedError("Token missing subject claim");
       }

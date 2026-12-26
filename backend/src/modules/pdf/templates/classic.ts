@@ -55,7 +55,7 @@ export function renderClassic(invoice: InvoiceDocument, customer: CustomerDocume
     .map(
       (tc) => `
     <tr>
-      <td colspan="3" style="padding: 8px; text-align: right; font-weight: 600;">${esc(tc.name)} (${tc.rate}%):</td>
+      <td style="padding: 8px; font-weight: 600;">${esc(tc.name)} (${tc.rate}%):</td>
       <td style="padding: 8px; text-align: right;">${formatCurrency(tc.amount, invoice.currency)}</td>
     </tr>
   `
@@ -104,7 +104,7 @@ export function renderClassic(invoice: InvoiceDocument, customer: CustomerDocume
     </table>
 
     <div style="margin-top: 20px; text-align: right;">
-      <table style="margin-left: auto; width: 300px;">
+      <table style="margin-left: auto; width: 300px; border-collapse: collapse; text-align: left;">
         <tr>
           <td style="padding: 8px; font-weight: 600;">Subtotal:</td>
           <td style="padding: 8px; text-align: right;">${formatCurrency(invoice.subtotal, invoice.currency)}</td>

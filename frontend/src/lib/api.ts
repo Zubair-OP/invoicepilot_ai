@@ -1,5 +1,6 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
 
+import { setConnectionState } from "./connection";
 import type {
   AdminAnalytics,
   BillingInfo,
@@ -91,10 +92,10 @@ export class ApiError extends Error {
 }
 
 interface ClerkSessionLike {
-  getToken: () => Promise<string | null>;
+  getToken: (options?: { skipCache?: boolean }) => Promise<string | null>;
 }
 
-async function waitForClerkSession(timeoutMs = 4000): Promise<ClerkSessionLike | null> {
+async function waitForClerkSession(timeoutMs = 15000): Promise<ClerkSessionLike | null> {
   if (typeof window === "undefined") return null;
 
   const start = Date.now();
@@ -118,12 +119,12 @@ async function waitForClerkSession(timeoutMs = 4000): Promise<ClerkSessionLike |
   return win.Clerk?.session || null;
 }
 
-async function getToken(): Promise<string | null> {
+async function getToken(skipCache = false): Promise<string | null> {
   if (typeof window === "undefined") return null;
   try {
     const session = await waitForClerkSession();
     if (session && typeof session.getToken === "function") {
-      return await session.getToken();
+      return await session.getToken({ skipCache });
     }
     return null;
   } catch {
@@ -159,12 +160,66 @@ function toFriendlyError(err: unknown, status?: number): Error {
   return new ApiError(ERROR_MESSAGES.generic, status);
 }
 
+// Free hosting tiers put the API to sleep; the first request then takes up to a
+// minute. Reads get a generous timeout and are retried when the network or the
+// host's proxy fails. Writes are never retried, so nothing is created twice.
+const REQUEST_TIMEOUT_MS = 75_000;
+const SLOW_AFTER_MS = 6_000;
+const RETRY_DELAYS_MS = [1_500, 4_000];
+const GATEWAY_STATUSES = new Set([502, 503, 504]);
+
+let slowRequests = 0;
+
+async function request(url: string, init: RequestInit): Promise<Response> {
+  const isRead = !init.method || init.method === "GET";
+  let countedAsSlow = false;
+  const slowTimer = setTimeout(() => {
+    countedAsSlow = true;
+    slowRequests += 1;
+    setConnectionState("slow");
+  }, SLOW_AFTER_MS);
+
+  try {
+    for (let attempt = 0; ; attempt++) {
+      const canRetry = isRead && attempt < RETRY_DELAYS_MS.length;
+      try {
+        const response = await fetch(url, init);
+        // The API answers in JSON. An HTML 5xx is the host's own error page.
+        const fromHost =
+          GATEWAY_STATUSES.has(response.status) &&
+          !response.headers.get("content-type")?.includes("application/json");
+        if (!fromHost) {
+          if (countedAsSlow) slowRequests -= 1;
+          countedAsSlow = false;
+          if (slowRequests === 0) setConnectionState("ok");
+          return response;
+        }
+        if (!canRetry) {
+          setConnectionState("down");
+          throw new ApiError(ERROR_MESSAGES.network, response.status);
+        }
+      } catch (err) {
+        if (err instanceof ApiError) throw err;
+        const aborted = err instanceof DOMException && err.name === "AbortError";
+        if (aborted || !canRetry) {
+          setConnectionState("down");
+          throw err;
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
+    }
+  } finally {
+    clearTimeout(slowTimer);
+    if (countedAsSlow) slowRequests -= 1;
+  }
+}
+
 async function fetchApi<T>(
   endpoint: string,
   options: RequestInit & { timeoutMs?: number } = {}
 ): Promise<T> {
   const token = await getToken();
-  const { timeoutMs, ...fetchOptions } = options;
+  const { timeoutMs = REQUEST_TIMEOUT_MS, ...fetchOptions } = options;
 
   const buildHeaders = (t: string | null) => {
     const headers: Record<string, string> = {
@@ -185,7 +240,7 @@ async function fetchApi<T>(
 
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${endpoint}`, {
+    response = await request(`${API_BASE}${endpoint}`, {
       ...fetchOptions,
       headers: buildHeaders(token),
       signal: mergedSignal,
@@ -196,10 +251,10 @@ async function fetchApi<T>(
 
   // If unauthorized, retry once with fresh token in case Clerk session just initialized
   if (response.status === 401) {
-    const retryToken = await getToken();
+    const retryToken = await getToken(true);
     if (retryToken) {
       try {
-        response = await fetch(`${API_BASE}${endpoint}`, {
+        response = await request(`${API_BASE}${endpoint}`, {
           ...fetchOptions,
           headers: buildHeaders(retryToken),
           signal: mergedSignal,

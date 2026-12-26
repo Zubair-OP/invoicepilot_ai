@@ -47,7 +47,7 @@ export function renderModern(invoice: InvoiceDocument, customer: CustomerDocumen
     .map(
       (tc) => `
     <tr>
-      <td colspan="3" style="padding: 8px; text-align: right;">${esc(tc.name)} (${tc.rate}%):</td>
+      <td style="padding: 8px; color: #6b7280;">${esc(tc.name)} (${tc.rate}%):</td>
       <td style="padding: 8px; text-align: right;">${formatCurrency(tc.amount, invoice.currency)}</td>
     </tr>
   `

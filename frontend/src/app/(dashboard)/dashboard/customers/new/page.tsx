@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Save } from "lucide-react";
+import { Save } from "lucide-react";
 import Card from "@/components/ui/Card";
+import PageHeader from "@/components/ui/PageHeader";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Textarea from "@/components/ui/Textarea";
@@ -47,15 +48,12 @@ export default function NewCustomerPage() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <div className="flex items-center gap-4">
-        <Link href="/dashboard/customers" className="p-2 rounded-lg hover:bg-gray-100">
-          <ArrowLeft className="w-5 h-5" />
-        </Link>
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">Add Customer</h2>
-          <p className="text-sm text-gray-500">Create a new customer contact</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Add customer"
+        description="Saved details fill in automatically on their invoices"
+        backHref="/dashboard/customers"
+        backLabel="Customers"
+      />
 
       <Card className="space-y-4">
         <Input

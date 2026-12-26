@@ -17,6 +17,7 @@ const redisMock = vi.hoisted(() => ({
 }));
 
 const queueMock = vi.hoisted(() => ({
+  isRedisReady: () => true,
   emailQueue: { add: vi.fn() },
   invoiceQueue: { add: vi.fn() },
   reminderQueue: { add: vi.fn() },

@@ -8,5 +8,18 @@ export default function ClerkProviderWrapper({
 }: {
   children: ReactNode;
 }) {
-  return <ClerkProvider afterSignOutUrl="/">{children}</ClerkProvider>;
+  return (
+    <ClerkProvider
+      afterSignOutUrl="/"
+      signInUrl="/login"
+      signUpUrl="/register"
+      appearance={{ options: { unsafe_disableDevelopmentModeWarnings: true } }}
+      localization={{
+        signIn: { start: { title: "Log in to InvoicePilot", subtitle: "Welcome back" } },
+        signUp: { start: { title: "Create your account", subtitle: "It takes less than a minute" } },
+      }}
+    >
+      {children}
+    </ClerkProvider>
+  );
 }

@@ -1,532 +1,361 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  FileText,
-  DollarSign,
-  Clock,
-  AlertTriangle,
-  Plus,
-  ArrowUpRight,
-  TrendingUp,
-  Users,
-  Zap,
-  ChevronRight,
-  Sparkles,
-} from "lucide-react";
+import { useUser } from "@clerk/nextjs";
+import { ArrowRight, ArrowUpRight, FileText, Plus, Sparkles, UserPlus } from "lucide-react";
+import DashboardSkeleton from "@/components/dashboard/DashboardSkeleton";
+import RevenueChart from "@/components/dashboard/RevenueChart";
+import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
 import ErrorState from "@/components/ui/ErrorState";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import PageHeader from "@/components/ui/PageHeader";
+import StatusPill, { statusMeta } from "@/components/ui/StatusPill";
 import { getErrorMessage } from "@/lib/api";
+import { cn, formatCurrency, formatCurrencyShort, formatDate, initials } from "@/lib/utils";
 import type { DashboardData } from "@/types";
 
-/* ─────────────────────────────────────────────────────────────────────────
-   Skeleton shown while the dashboard loads
-   ───────────────────────────────────────────────────────────────────── */
-function DashboardSkeleton() {
+const PERIODS = [
+  { days: 30, label: "30 days" },
+  { days: 90, label: "90 days" },
+  { days: 365, label: "12 months" },
+];
+
+type CurrencyTotal = { currency: string; amount: number; count: number };
+
+/** Currencies in use, busiest first. Amounts are never added across currencies. */
+function listCurrencies(data: DashboardData): string[] {
+  const counts = new Map<string, number>();
+  const add = (totals: CurrencyTotal[]) =>
+    totals.forEach((t) => counts.set(t.currency, (counts.get(t.currency) ?? 0) + t.count));
+  add(data.totals.outstanding);
+  add(data.totals.paid);
+  data.monthlyRevenueTrend.forEach((month) => add(month.totals));
+  data.recentInvoices.forEach((inv) => counts.set(inv.currency, (counts.get(inv.currency) ?? 0) + 1));
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([currency]) => currency);
+}
+
+function Segmented<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
   return (
-    <div className="space-y-8 max-w-7xl">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-2">
-          <Skeleton className="h-4 w-28 rounded-md" />
-          <Skeleton className="h-8 w-64 rounded-lg" />
-          <Skeleton className="h-4 w-52 rounded-md" />
-        </div>
-        <Skeleton className="h-11 w-40 rounded-xl" />
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <Skeleton className="h-10 w-10 rounded-xl" />
-              <Skeleton className="h-5 w-16 rounded-full" />
-            </div>
-            <Skeleton className="h-3 w-20 rounded-md mb-2" />
-            <Skeleton className="h-7 w-28 rounded-lg" />
-          </div>
-        ))}
-      </div>
-      <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100">
-            <Skeleton className="h-5 w-36 rounded-md" />
-          </div>
-          <div className="p-6 space-y-4">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-4">
-                <Skeleton className="h-4 w-28 rounded-md" />
-                <Skeleton className="h-4 w-24 rounded-md" />
-                <Skeleton className="h-6 w-20 rounded-full" />
-                <Skeleton className="h-4 w-16 rounded-md ml-auto" />
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-3">
-            <Skeleton className="h-5 w-32 rounded-md" />
-            {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-12 w-full rounded-xl" />
-            ))}
-          </div>
-          <div className="bg-slate-900 rounded-2xl border border-slate-700/50 shadow-sm p-5 space-y-3">
-            <Skeleton className="h-5 w-32 rounded-md bg-slate-700/60" />
-            {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-10 w-full rounded-xl bg-slate-700/40" />
-            ))}
-          </div>
-        </div>
-      </div>
+    <div role="group" aria-label={label} className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          onClick={() => onChange(option.value)}
+          aria-pressed={value === option.value}
+          className={cn(
+            "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+            value === option.value ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
     </div>
   );
 }
 
-/* ─────────────────────────────────────────────────────────────────────────
-   Status pill helper
-   ───────────────────────────────────────────────────────────────────── */
-function StatusPill({ status }: { status: string }) {
-  const map: Record<string, string> = {
-    PAID: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
-    SENT: "bg-blue-50 text-blue-700 border-blue-200/80",
-    DRAFT: "bg-slate-100 text-slate-600 border-slate-200",
-    OVERDUE: "bg-red-50 text-red-700 border-red-200/80",
-    CANCELLED: "bg-slate-100 text-slate-400 border-slate-200",
-  };
-  const cls = map[status?.toUpperCase()] ?? "bg-slate-100 text-slate-500 border-slate-200";
-  return (
-    <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${cls}`}
-    >
-      {status}
-    </span>
-  );
-}
-
 export default function DashboardPage() {
+  const { user } = useUser();
   const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [greeting] = useState(() => {
-    const h = new Date().getHours();
-    if (h >= 12 && h < 17) return "Good afternoon";
-    if (h >= 17) return "Good evening";
-    return "Good morning";
-  });
+  const [refreshing, setRefreshing] = useState(false);
+  const [days, setDays] = useState(30);
+  const [chosenCurrency, setChosenCurrency] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function fetchDashboard() {
-      setLoading(true);
-      setError("");
-      try {
-        const { api } = await import("@/lib/api");
-        const res = await api.getDashboard();
-        if (res.success) setData(res.data);
-      } catch (err) {
-        setError(getErrorMessage(err, "We couldn't load your dashboard right now. Please try again."));
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchDashboard();
-  }, []);
-
-  const retry = async () => {
-    setLoading(true);
+  const load = useCallback(async (periodDays: number) => {
+    setRefreshing(true);
     setError("");
     try {
       const { api } = await import("@/lib/api");
-      const res = await api.getDashboard();
-      if (res.success) setData(res.data);
+      const from = new Date(Date.now() - periodDays * 24 * 60 * 60 * 1000).toISOString();
+      const res = await api.getDashboard({ from });
+      setData(res.data);
     } catch (err) {
       setError(getErrorMessage(err, "We couldn't load your dashboard right now. Please try again."));
     } finally {
-      setLoading(false);
+      setRefreshing(false);
     }
-  };
+  }, []);
 
-  if (loading) return <DashboardSkeleton />;
+  useEffect(() => {
+    const timer = setTimeout(() => load(days), 0);
+    return () => clearTimeout(timer);
+  }, [days, load]);
+
   if (error)
     return (
-      <div className="flex items-center justify-center min-h-[50vh]">
-        <ErrorState
-          title="Couldn't load your dashboard"
-          description="We ran into a problem connecting. Please try again."
-          onRetry={retry}
-        />
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <ErrorState title="Couldn't load your dashboard" description={error} onRetry={() => load(days)} />
       </div>
     );
-  if (!data) return <EmptyState title="No data available" />;
+  if (!data) return <DashboardSkeleton />;
 
-  const totalOutstanding = data.totals.outstanding.reduce(
-    (sum, t) => sum + t.amount,
-    0
-  );
-  const totalPaid = data.totals.paid.reduce((sum, t) => sum + t.amount, 0);
-  const overdueCount = data.totals.overdue.count;
-  const totalInvoices = data.invoicesByStatus.reduce(
-    (sum, s) => sum + s.count,
-    0
-  );
+  const currencies = listCurrencies(data);
+  const currency =
+    chosenCurrency && currencies.includes(chosenCurrency) ? chosenCurrency : currencies[0] || "USD";
+  const pick = (totals: CurrencyTotal[]) =>
+    totals.find((t) => t.currency === currency) ?? { currency, amount: 0, count: 0 };
 
-  const stats = [
-    {
-      label: "Total Invoices",
-      value: String(totalInvoices),
-      subtext: "All time",
-      icon: FileText,
-      iconBg: "bg-blue-500/10",
-      iconColor: "text-blue-600",
-      accentBar: "from-blue-500 to-indigo-500",
-      trend: "+12% this month",
-      trendUp: true,
-    },
-    {
-      label: "Outstanding",
-      value: formatCurrency(totalOutstanding),
-      subtext: "Awaiting payment",
-      icon: Clock,
-      iconBg: "bg-amber-500/10",
-      iconColor: "text-amber-600",
-      accentBar: "from-amber-400 to-orange-500",
-      trend: "Due soon",
-      trendUp: null,
-    },
-    {
-      label: "Total Collected",
-      value: formatCurrency(totalPaid),
-      subtext: "Paid invoices",
-      icon: DollarSign,
-      iconBg: "bg-emerald-500/10",
-      iconColor: "text-emerald-600",
-      accentBar: "from-emerald-500 to-teal-500",
-      trend: "Revenue collected",
-      trendUp: true,
-    },
-    {
-      label: "Overdue",
-      value: String(overdueCount),
-      subtext: overdueCount === 0 ? "All clear 🎉" : "Need attention",
-      icon: AlertTriangle,
-      iconBg: "bg-red-500/10",
-      iconColor: "text-red-600",
-      accentBar: "from-red-400 to-rose-500",
-      trend: overdueCount > 0 ? "Action needed" : "All clear",
-      trendUp: overdueCount === 0,
-    },
-  ];
+  const outstanding = pick(data.totals.outstanding);
+  const overdue = pick(data.totals.overdue.totals);
+  const collected = pick(data.totals.paid);
+  const onTime = Math.max(outstanding.amount - overdue.amount, 0);
+  const overdueShare = outstanding.amount > 0 ? (overdue.amount / outstanding.amount) * 100 : 0;
+  const invoiceCount = data.invoicesByStatus.reduce((sum, s) => sum + s.count, 0);
+  const trend = data.monthlyRevenueTrend.map((m) => ({ month: m.month, ...pick(m.totals) }));
+  const invoicedThisYear = trend.reduce((sum, m) => sum + m.amount, 0);
+  const topCustomers = data.topCustomers.filter((c) => c.currency === currency);
+  const topRevenue = Math.max(...topCustomers.map((c) => c.revenue), 1);
+  const periodLabel = PERIODS.find((p) => p.days === days)!.label;
+  const isNew = data.recentInvoices.length === 0;
 
   return (
-    <div className="space-y-8 max-w-7xl">
-      {/* ── Page header ─────────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium text-emerald-600 mb-0.5">
-            {greeting} 👋
-          </p>
-          <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Your Invoice Overview
-          </h2>
-          <p className="text-sm text-slate-500 mt-1">
-            Here&apos;s what&apos;s happening with your business today.
-          </p>
-        </div>
-        <Link
-          href="/dashboard/invoices/new"
-          id="dashboard-new-invoice-btn"
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-700 hover:to-green-700 text-white text-sm font-bold rounded-xl shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 shrink-0"
-        >
-          <Zap className="w-4 h-4" />
-          New Invoice
-        </Link>
-      </div>
+    <div className={cn("space-y-6 transition-opacity", refreshing && "opacity-60")} aria-busy={refreshing}>
+      <PageHeader
+        title={user?.firstName ? `Hello, ${user.firstName}` : "Your overview"}
+        description={
+          overdue.count > 0
+            ? `${overdue.count} ${overdue.count === 1 ? "invoice is" : "invoices are"} past due. A reminder usually helps.`
+            : isNew
+              ? "Send your first invoice and your numbers will show up here."
+              : "Nothing is overdue. You're all caught up."
+        }
+      >
+        {currencies.length > 1 && (
+          <Segmented
+            label="Currency"
+            value={currency}
+            onChange={setChosenCurrency}
+            options={currencies.map((c) => ({ value: c, label: c }))}
+          />
+        )}
+        <Segmented
+          label="Period"
+          value={days}
+          onChange={setDays}
+          options={PERIODS.map((p) => ({ value: p.days, label: p.label }))}
+        />
+      </PageHeader>
 
-      {/* ── Stats grid ──────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-        {stats.map((stat, i) => (
-          <div
-            key={i}
-            className="relative bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 overflow-hidden group"
-          >
-            {/* Coloured top accent bar */}
-            <div
-              className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${stat.accentBar} opacity-80`}
-            />
-            <div className="flex items-start justify-between mb-4">
-              <div
-                className={`w-10 h-10 rounded-xl ${stat.iconBg} flex items-center justify-center group-hover:scale-110 transition-transform duration-200`}
-              >
-                <stat.icon className={`w-5 h-5 ${stat.iconColor}`} />
-              </div>
-              {stat.trendUp !== null && (
-                <span
-                  className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                    stat.trendUp
-                      ? "bg-emerald-50 text-emerald-600"
-                      : "bg-red-50 text-red-600"
-                  }`}
-                >
-                  {stat.trendUp ? "↑" : "↓"} {stat.trend}
-                </span>
-              )}
-            </div>
-            <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">
-              {stat.label}
+      <div className="grid animate-rise gap-5 lg:grid-cols-3">
+        <section className="panel-grid flex flex-col justify-between gap-10 rounded-3xl bg-slate-950 p-6 text-white sm:p-7">
+          <div>
+            <h2 className="font-sans text-sm font-medium tracking-normal text-slate-300">Waiting to be paid</h2>
+            <p className="mt-2 font-display text-4xl font-bold tracking-tight break-words sm:text-[44px] sm:leading-[1.1]">
+              {formatCurrencyShort(outstanding.amount, currency)}
             </p>
-            <p className="text-2xl font-extrabold text-slate-900 tracking-tight">
-              {stat.value}
+            <p className="mt-2 text-sm text-slate-300">
+              across {outstanding.count} open {outstanding.count === 1 ? "invoice" : "invoices"}
             </p>
-            <p className="text-xs text-slate-400 mt-1">{stat.subtext}</p>
           </div>
-        ))}
-      </div>
 
-      {/* ── Two-column section ──────────────────────────────────────── */}
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Recent Invoices — 2/3 width */}
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 bg-blue-50 rounded-lg flex items-center justify-center">
-                <FileText className="w-4 h-4 text-blue-600" />
-              </div>
-              <h3 className="text-base font-semibold text-slate-900">
-                Recent Invoices
-              </h3>
+          <div>
+            <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+              {onTime > 0 && <div className="bg-citron" style={{ width: `${100 - overdueShare}%` }} />}
+              {overdue.amount > 0 && <div className="bg-red-400" style={{ width: `${overdueShare}%` }} />}
             </div>
+            <dl className="mt-4 space-y-2 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="flex items-center gap-2 text-slate-300">
+                  <span className="h-2 w-2 rounded-full bg-citron" aria-hidden="true" /> Not due yet
+                </dt>
+                <dd className="font-semibold tabular-nums">{formatCurrencyShort(onTime, currency)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="flex items-center gap-2 text-slate-300">
+                  <span className="h-2 w-2 rounded-full bg-red-400" aria-hidden="true" /> Overdue
+                </dt>
+                <dd className="font-semibold tabular-nums">{formatCurrencyShort(overdue.amount, currency)}</dd>
+              </div>
+            </dl>
             <Link
-              href="/dashboard/invoices"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-700 transition-colors"
+              href={overdue.count > 0 ? "/dashboard/invoices?status=OVERDUE" : "/dashboard/invoices?status=SENT"}
+              className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-citron hover:underline"
             >
-              View all <ArrowUpRight className="w-3.5 h-3.5" />
+              {overdue.count > 0 ? "Review overdue invoices" : "View open invoices"}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
+        </section>
 
-          {data.recentInvoices.length === 0 ? (
-            <div className="p-8">
-              <EmptyState
-                title="No invoices yet"
-                description="Create your first invoice to get started"
-                action={
-                  <Link
-                    href="/dashboard/invoices/new"
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white text-sm font-bold rounded-xl hover:bg-emerald-700 active:scale-95 transition-all"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Create Invoice
-                  </Link>
-                }
-              />
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="bg-slate-50/70 border-b border-slate-100">
-                    <th className="text-left py-3 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                      Invoice
-                    </th>
-                    <th className="text-left py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                      Customer
-                    </th>
-                    <th className="text-left py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider hidden sm:table-cell">
-                      Date
-                    </th>
-                    <th className="text-left py-3 px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider hidden sm:table-cell">
-                      Status
-                    </th>
-                    <th className="text-right py-3 px-6 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                      Amount
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-50">
-                  {data.recentInvoices.map((inv) => (
-                    <tr
-                      key={inv.id}
-                      className="hover:bg-slate-50/80 transition-colors group"
-                    >
-                      <td className="py-3.5 px-6">
-                        <Link
-                          href={`/dashboard/invoices/${inv.id}`}
-                          className="font-semibold text-slate-800 hover:text-emerald-600 transition-colors flex items-center gap-1.5 group-hover:gap-2 whitespace-nowrap"
-                        >
-                          {inv.invoiceNumber}
-                          <ChevronRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-all text-emerald-500" />
-                        </Link>
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-600 font-medium truncate max-w-[120px]">
-                        {inv.customerName}
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-400 text-xs hidden sm:table-cell">
-                        {formatDate(inv.issuedAt)}
-                      </td>
-                      <td className="py-3.5 px-4 hidden sm:table-cell">
-                        <StatusPill status={inv.status} />
-                      </td>
-                      <td className="py-3.5 px-6 text-right font-bold text-slate-900">
-                        {formatCurrency(inv.total, inv.currency)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        {/* Right column — Top Customers + Quick Actions */}
-        <div className="space-y-6">
-          {/* Top Customers */}
-          {data.topCustomers.length > 0 && (
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-              <div className="flex items-center gap-2.5 px-5 py-4 border-b border-slate-100">
-                <div className="w-8 h-8 bg-purple-50 rounded-lg flex items-center justify-center">
-                  <Users className="w-4 h-4 text-purple-600" />
-                </div>
-                <h3 className="text-base font-semibold text-slate-900">
-                  Top Customers
-                </h3>
-              </div>
-              <div className="p-4 space-y-2">
-                {data.topCustomers.map((customer, idx) => (
-                  <div
-                    key={customer.customerId}
-                    className="flex items-center gap-3 p-3 rounded-xl hover:bg-slate-50 transition-colors group"
-                  >
-                    {/* Rank badge */}
-                    <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500 shrink-0 group-hover:bg-emerald-50 group-hover:text-emerald-600 transition-colors">
-                      {idx + 1}
-                    </div>
-                    {/* Avatar initials */}
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-indigo-500 flex items-center justify-center text-white text-xs font-bold shrink-0">
-                      {customer.name
-                        .split(" ")
-                        .map((w: string) => w[0])
-                        .join("")
-                        .slice(0, 2)
-                        .toUpperCase()}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-slate-800 text-sm truncate">
-                        {customer.name}
-                      </p>
-                      <p className="text-xs text-slate-400">
-                        {customer.invoiceCount} invoice
-                        {customer.invoiceCount !== 1 ? "s" : ""}
-                      </p>
-                    </div>
-                    <p className="font-bold text-slate-900 text-sm shrink-0">
-                      {formatCurrency(customer.revenue, customer.currency)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Quick Actions */}
-          <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-2xl border border-slate-700/50 shadow-sm overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-700/50">
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-emerald-400" />
-                <h3 className="text-sm font-bold text-white">Quick Actions</h3>
-              </div>
-            </div>
-            <div className="p-3 space-y-1.5">
-              {[
-                {
-                  label: "Create AI Invoice",
-                  href: "/dashboard/invoices/new",
-                  icon: Zap,
-                  highlight: true,
-                },
-                {
-                  label: "Add Customer",
-                  href: "/dashboard/customers",
-                  icon: Users,
-                  highlight: false,
-                },
-                {
-                  label: "Browse Templates",
-                  href: "/dashboard/templates",
-                  icon: FileText,
-                  highlight: false,
-                },
-                {
-                  label: "View All Invoices",
-                  href: "/dashboard/invoices",
-                  icon: TrendingUp,
-                  highlight: false,
-                },
-              ].map((action) => (
-                <Link
-                  key={action.href}
-                  href={action.href}
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all group ${
-                    action.highlight
-                      ? "bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30"
-                      : "text-slate-400 hover:bg-slate-700/50 hover:text-slate-100"
-                  }`}
-                >
-                  <action.icon className="w-4 h-4 shrink-0" />
-                  {action.label}
-                  <ChevronRight className="w-3.5 h-3.5 ml-auto opacity-0 group-hover:opacity-100 transition-opacity" />
-                </Link>
-              ))}
-            </div>
+        <Card className="rounded-3xl lg:col-span-2">
+          <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-semibold text-slate-900">Invoiced per month</h2>
+            <p className="text-sm text-slate-500">
+              <span className="font-semibold tabular-nums text-slate-900">
+                {formatCurrencyShort(invoicedThisYear, currency)}
+              </span>{" "}
+              in the last 12 months
+            </p>
           </div>
-        </div>
+          {invoicedThisYear > 0 ? (
+            <RevenueChart data={trend} currency={currency} />
+          ) : (
+            <EmptyState title="No revenue yet" description="Sent and paid invoices are charted here by month." />
+          )}
+        </Card>
       </div>
 
-      {/* ── Invoice Status breakdown bar ───────────────────────────── */}
-      {data.invoicesByStatus.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6">
-          <div className="flex items-center gap-2 mb-5">
-            <TrendingUp className="w-4 h-4 text-slate-400" />
-            <h3 className="text-base font-semibold text-slate-900">
-              Invoice Status Breakdown
-            </h3>
+      <dl className="grid animate-rise gap-px [animation-delay:80ms] overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-200/80 shadow-card sm:grid-cols-3">
+        {[
+          { label: `Collected in ${periodLabel}`, value: formatCurrencyShort(collected.amount, currency), note: `${collected.count} paid` },
+          { label: `Created in ${periodLabel}`, value: String(invoiceCount), note: invoiceCount === 1 ? "invoice" : "invoices" },
+          {
+            label: "Average time to get paid",
+            value: data.averageDaysToPayment === null ? "–" : `${data.averageDaysToPayment}`,
+            note: data.averageDaysToPayment === null ? "no payments yet" : "days",
+          },
+        ].map((stat) => (
+          <div key={stat.label} className="bg-white p-5 sm:p-6">
+            <dt className="text-sm text-slate-500">{stat.label}</dt>
+            <dd className="mt-1.5 flex items-baseline gap-2">
+              <span className="font-display text-2xl font-bold tracking-tight text-slate-900">{stat.value}</span>
+              <span className="text-sm text-slate-500">{stat.note}</span>
+            </dd>
           </div>
-          <div className="space-y-3">
-            {data.invoicesByStatus.map((s, idx) => {
-              const statusName = s.status || s._id || `status-${idx}`;
-              const pct =
-                totalInvoices > 0
-                  ? Math.round((s.count / totalInvoices) * 100)
-                  : 0;
-              const colMap: Record<string, string> = {
-                PAID: "bg-emerald-500",
-                SENT: "bg-blue-500",
-                DRAFT: "bg-slate-300",
-                OVERDUE: "bg-red-500",
-                CANCELLED: "bg-slate-200",
-              };
-              const bar = colMap[statusName.toUpperCase()] ?? "bg-slate-300";
-              return (
-                <div key={statusName} className="flex items-center gap-4">
-                  <div className="w-20 text-xs font-semibold text-slate-500 uppercase tracking-wide shrink-0">
-                    {statusName}
-                  </div>
-                  <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${bar} transition-all duration-700`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                  <div className="w-8 text-xs font-bold text-slate-700 text-right shrink-0">
-                    {s.count}
-                  </div>
-                  <div className="w-10 text-xs text-slate-400 text-right shrink-0">
-                    {pct}%
-                  </div>
-                </div>
-              );
-            })}
+        ))}
+      </dl>
+
+      <div className="grid animate-rise items-start gap-5 [animation-delay:160ms] lg:grid-cols-3">
+        <Card padding={false} className="overflow-hidden lg:col-span-2">
+          <div className="flex items-center justify-between px-5 py-4 sm:px-6">
+            <h2 className="text-lg font-semibold text-slate-900">Recent invoices</h2>
+            <Link
+              href="/dashboard/invoices"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 hover:underline"
+            >
+              View all <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
+          {isNew ? (
+            <EmptyState
+              title="No invoices yet"
+              description="Describe the job in a sentence, or fill in the form yourself."
+              action={
+                <Link
+                  href="/dashboard/invoices/new?ai=1"
+                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" /> Create an invoice
+                </Link>
+              }
+            />
+          ) : (
+            <ul className="divide-y divide-slate-100 border-t border-slate-100">
+              {data.recentInvoices.map((inv) => (
+                <li key={inv.id}>
+                  <Link
+                    href={`/dashboard/invoices/${inv.id}`}
+                    className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-slate-50 sm:px-6"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-xs font-bold text-slate-600">
+                      {initials(inv.customerName || "") || "–"}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-slate-900">
+                        {inv.customerName || "Deleted customer"}
+                      </span>
+                      <span className="block truncate text-sm text-slate-500">
+                        {inv.invoiceNumber}
+                        <span className="max-sm:hidden">, issued {formatDate(inv.issuedAt)}</span>
+                      </span>
+                    </span>
+                    <span className="flex flex-col items-end gap-1 sm:flex-row-reverse sm:items-center sm:gap-6">
+                      <span className="text-sm font-semibold tabular-nums text-slate-900 sm:min-w-28 sm:text-right">
+                        {formatCurrency(inv.total, inv.currency)}
+                      </span>
+                      <StatusPill status={inv.status} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <div className="space-y-5">
+          <Card>
+            <h2 className="mb-4 text-lg font-semibold text-slate-900">By status</h2>
+            <ul className="space-y-3">
+              {data.invoicesByStatus.map((s) => {
+                const meta = statusMeta(s.status);
+                return (
+                  <li key={s.status} className="flex items-center gap-3 text-sm">
+                    <span className="flex w-20 shrink-0 items-center gap-2 text-slate-600">
+                      <span className={cn("h-2 w-2 rounded-full", meta.dot)} aria-hidden="true" />
+                      {meta.label}
+                    </span>
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                      <span
+                        className={cn("block h-full rounded-full", meta.dot)}
+                        style={{ width: `${invoiceCount ? (s.count / invoiceCount) * 100 : 0}%` }}
+                      />
+                    </span>
+                    <span className="w-6 text-right font-semibold tabular-nums text-slate-900">{s.count}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-4 text-xs text-slate-500">Invoices issued in the last {periodLabel}</p>
+          </Card>
+
+          {topCustomers.length > 0 ? (
+            <Card>
+              <h2 className="mb-4 text-lg font-semibold text-slate-900">Top customers</h2>
+              <ul className="space-y-4">
+                {topCustomers.map((customer) => (
+                  <li key={customer.customerId}>
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="truncate font-medium text-slate-900">{customer.name}</span>
+                      <span className="shrink-0 font-semibold tabular-nums text-slate-900">
+                        {formatCurrencyShort(customer.revenue, customer.currency)}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                      <div
+                        className="h-full rounded-full bg-emerald-600"
+                        style={{ width: `${(customer.revenue / topRevenue) * 100}%` }}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : (
+            <Card>
+              <h2 className="mb-3 text-lg font-semibold text-slate-900">Get started</h2>
+              <ul className="-mx-2">
+                {[
+                  { href: "/dashboard/customers/new", icon: UserPlus, label: "Add a customer" },
+                  { href: "/dashboard/invoices/new?ai=1", icon: Sparkles, label: "Draft an invoice with AI" },
+                  { href: "/dashboard/settings", icon: FileText, label: "Add your business details" },
+                ].map((item) => (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      className="flex items-center gap-3 rounded-xl px-2 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <item.icon className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 }

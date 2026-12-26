@@ -1,12 +1,141 @@
 @import "tailwindcss";
 
+/* InvoicePilot theme.
+   "slate"/"gray" are the ink neutrals and "emerald"/"green" the brand pine, so
+   standard Tailwind utilities pick up the brand everywhere. */
+@theme {
+  --color-slate-50: #f6f8f6;
+  --color-slate-100: #edf1ee;
+  --color-slate-200: #dfe5e1;
+  --color-slate-300: #c3cdc8;
+  --color-slate-400: #75857e;
+  --color-slate-500: #5f7069;
+  --color-slate-600: #4a5b54;
+  --color-slate-700: #334740;
+  --color-slate-800: #1d2e28;
+  --color-slate-900: #12201b;
+  --color-slate-950: #0b1512;
+  --color-gray-50: #f6f8f6;
+  --color-gray-100: #edf1ee;
+  --color-gray-200: #dfe5e1;
+  --color-gray-300: #c3cdc8;
+  --color-gray-400: #75857e;
+  --color-gray-500: #5f7069;
+  --color-gray-600: #4a5b54;
+  --color-gray-700: #334740;
+  --color-gray-800: #1d2e28;
+  --color-gray-900: #12201b;
+  --color-gray-950: #0b1512;
+  --color-emerald-50: #eef8f1;
+  --color-emerald-100: #d7efdf;
+  --color-emerald-200: #b0dfc2;
+  --color-emerald-300: #7fcb9e;
+  --color-emerald-400: #46b077;
+  --color-emerald-500: #1f9a5e;
+  --color-emerald-600: #0f7a47;
+  --color-emerald-700: #0b6039;
+  --color-emerald-800: #0a4c2f;
+  --color-emerald-900: #093d27;
+  --color-emerald-950: #052417;
+  --color-green-50: #eef8f1;
+  --color-green-100: #d7efdf;
+  --color-green-200: #b0dfc2;
+  --color-green-300: #7fcb9e;
+  --color-green-400: #46b077;
+  --color-green-500: #1f9a5e;
+  --color-green-600: #0f7a47;
+  --color-green-700: #0b6039;
+  --color-green-800: #0a4c2f;
+  --color-green-900: #093d27;
+  --color-green-950: #052417;
+  --color-citron: #d4f65a;
+  --color-citron-dark: #bfe23c;
+  --shadow-card: 0 1px 2px rgb(11 21 18 / 0.04), 0 8px 24px -16px rgb(11 21 18 / 0.12);
+  --shadow-pop: 0 24px 60px -24px rgb(11 21 18 / 0.35);
+}
+
 @theme inline {
-  --color-brand: #16a34a;
-  --color-brand-dark: #15803d;
-  --color-brand-light: #dcfce7;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-bricolage);
   --animate-skeleton-shimmer: shimmer 1.8s ease-in-out infinite;
+  --animate-rise: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-stamp: stamp 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-grow: grow 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* The on-screen invoice mirrors the PDF templates, which keep their own colours. */
+.invoice-print-document {
+  --color-green-600: #16a34a;
+}
+
+/* A band of light that travels around the sign-in card. */
+@property --glow-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes glow-spin {
+  to {
+    --glow-angle: 360deg;
+  }
+}
+
+.auth-glow {
+  background: conic-gradient(
+    from var(--glow-angle),
+    var(--color-slate-200) 0 55%,
+    var(--color-emerald-500) 75%,
+    var(--color-citron) 88%,
+    var(--color-slate-200)
+  );
+  animation: glow-spin 7s linear infinite;
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.5) rotate(-8deg);
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-bricolage), var(--font-geist-sans), sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-emerald-600);
+    outline-offset: 2px;
+  }
+}
+
+/* Dot grid used on dark brand panels. */
+.panel-grid {
+  background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
 @keyframes shimmer {
@@ -26,7 +155,7 @@ html {
 body {
   font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
-  background-color: #fafbfc;
+  background-color: var(--color-slate-50);
 }
 
 * {
@@ -44,12 +173,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d1d5db;
+  background: #c3cdc8;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
+  background: #75857e;
 }
 
 /* Respect users who prefer reduced motion */
@@ -58,6 +187,7 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;

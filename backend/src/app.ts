@@ -36,6 +36,8 @@ const app = express();
 // multiple frontend origins can be trusted.
 const corsOrigins = env.CORS_ORIGIN.split(",").map((origin) => origin.trim()).filter(Boolean);
 
+app.set("trust proxy", env.TRUST_PROXY_HOPS);
+
 app.use(helmet());
 app.use(cors({ origin: corsOrigins, credentials: true }));
 app.use(cookieParser());
@@ -82,26 +84,37 @@ async function main() {
   enableSlowQueryLogging();
   await seedPlans();
 
-  // Start workers in-process for development convenience — no second terminal needed.
-  // In production these run as a separate process (`npm run worker`) but running
-  // them here in dev keeps the setup simple without changing any behaviour.
-  const { startEmailWorker } = await import("./jobs/workers/email.worker.js");
-  const { startReminderWorker } = await import("./jobs/workers/reminder.worker.js");
-  const { scheduleReminderSweep } = await import("./jobs/scheduler.js");
-  const { processReminderSweep } = await import("./modules/reminders/index.js");
-  startEmailWorker();
-  startReminderWorker();
-  await scheduleReminderSweep();
-  logger.info("Workers started (email + reminder: scheduled every 5 minutes)");
-
-  // Run an immediate check on startup in development
-  if (env.NODE_ENV === "development") {
-    processReminderSweep().catch((err) => logger.warn({ err }, "Initial dev reminder sweep failed"));
-  }
-
+  // Accept traffic as soon as the database is ready. Background jobs start
+  // afterwards so a Redis outage can never keep the API offline.
   app.listen(env.PORT, () => {
     logger.info(`Server running on port ${env.PORT} in ${env.NODE_ENV} mode`);
   });
+
+  startBackgroundJobs().catch((err) => logger.error({ err }, "Background jobs failed to start"));
+}
+
+/** Runs the email and reminder workers inside the API process. */
+async function startBackgroundJobs() {
+  if (env.REDIS_ENABLED) {
+    const { startEmailWorker } = await import("./jobs/workers/email.worker.js");
+    startEmailWorker();
+    if (env.REMINDERS_ENABLED) {
+      const { startReminderWorker } = await import("./jobs/workers/reminder.worker.js");
+      const { scheduleReminderSweep } = await import("./jobs/scheduler.js");
+      startReminderWorker();
+      await scheduleReminderSweep();
+    }
+  }
+  logger.info(
+    { redis: env.REDIS_ENABLED, reminders: env.REDIS_ENABLED && env.REMINDERS_ENABLED },
+    "Background jobs ready"
+  );
+
+  // Run an immediate check on startup in development
+  if (env.NODE_ENV === "development" && env.REMINDERS_ENABLED) {
+    const { processReminderSweep } = await import("./modules/reminders/index.js");
+    processReminderSweep().catch((err) => logger.warn({ err }, "Initial dev reminder sweep failed"));
+  }
 }
 
 main().catch((err) => {

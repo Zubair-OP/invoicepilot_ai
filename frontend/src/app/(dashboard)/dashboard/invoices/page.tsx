@@ -1,14 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Plus, Search, FileText, Download, Trash2, Eye, Loader2 } from "lucide-react";
+import { Plus, Download, Trash2, Loader2 } from "lucide-react";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import ErrorState from "@/components/ui/ErrorState";
 import EmptyState from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { formatCurrency, formatDate, getStatusColor } from "@/lib/utils";
+import PageHeader from "@/components/ui/PageHeader";
+import Pagination from "@/components/ui/Pagination";
+import SearchField from "@/components/ui/SearchField";
+import StatusPill from "@/components/ui/StatusPill";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { getErrorMessage } from "@/lib/api";
 import type { Invoice } from "@/types";
 
@@ -32,13 +38,33 @@ function InvoiceTableSkeleton() {
   );
 }
 
-export default function InvoicesPage() {
+const FILTERS = [
+  { value: "", label: "All" },
+  { value: "DRAFT", label: "Draft" },
+  { value: "SENT", label: "Sent" },
+  { value: "OVERDUE", label: "Overdue" },
+  { value: "PAID", label: "Paid" },
+  { value: "CANCELLED", label: "Voided" },
+];
+
+function customerName(invoice: Invoice): string {
+  const customer =
+    typeof invoice.customerId === "object" && invoice.customerId !== null ? invoice.customerId : invoice.customer;
+  return customer?.name || "Deleted customer";
+}
+
+function InvoicesContent() {
+  const searchParams = useSearchParams();
   const { toast, confirmModal } = useToast();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState(() => {
+    const status = searchParams?.get("status")?.toUpperCase() ?? "";
+    return FILTERS.some((filter) => filter.value === status) ? status : "";
+  });
+  const query = useDebouncedValue(search.trim());
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [actionId, setActionId] = useState<string | null>(null);
@@ -50,7 +76,7 @@ export default function InvoicesPage() {
       const { api } = await import("@/lib/api");
       const params: Record<string, string> = { page: String(page), limit: "10" };
       if (statusFilter) params.status = statusFilter;
-      if (search) params.search = search;
+      if (query) params.search = query;
       const res = await api.getInvoices(params);
       if (res.success) {
         setInvoices(res.data);
@@ -67,13 +93,7 @@ export default function InvoicesPage() {
     const t = setTimeout(fetchInvoices, 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, statusFilter]);
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPage(1);
-    fetchInvoices();
-  };
+  }, [page, statusFilter, query]);
 
   const handleDelete = async (id: string, invoiceNumber?: string) => {
     const ok = await confirmModal({
@@ -112,49 +132,48 @@ export default function InvoicesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">Invoices</h2>
-          <p className="text-sm text-gray-500 mt-1">Manage and track all your invoices</p>
-        </div>
+      <PageHeader title="Invoices" description="Create, send and follow up on every invoice">
         <Link href="/dashboard/invoices/new">
           <Button>
             <Plus className="w-4 h-4 mr-2" />
-            New Invoice
+            New invoice
           </Button>
         </Link>
+      </PageHeader>
+
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div
+          role="group"
+          aria-label="Filter by status"
+          className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1"
+        >
+          {FILTERS.map((filter) => (
+            <button
+              key={filter.value}
+              onClick={() => {
+                setStatusFilter(filter.value);
+                setPage(1);
+              }}
+              aria-pressed={statusFilter === filter.value}
+              className={cn(
+                "shrink-0 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                statusFilter === filter.value ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
+              )}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
+        <SearchField
+          label="Search by invoice number"
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+        />
       </div>
 
-      {/* Filters */}
-      <Card className="flex flex-col sm:flex-row gap-3">
-        <form onSubmit={handleSearch} className="flex-1 flex gap-2">
-          <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search invoices..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-            />
-          </div>
-          <Button type="submit" variant="secondary" size="sm">Search</Button>
-        </form>
-        <select
-          value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-          className="px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-500"
-        >
-          <option value="">All Status</option>
-          <option value="DRAFT">Draft</option>
-          <option value="SENT">Sent</option>
-          <option value="PAID">Paid</option>
-          <option value="OVERDUE">Overdue</option>
-          <option value="CANCELLED">Cancelled</option>
-        </select>
-      </Card>
-
-      {/* Invoice List */}
       {loading ? (
         <InvoiceTableSkeleton />
       ) : error ? (
@@ -166,6 +185,7 @@ export default function InvoicesPage() {
           />
         </Card>
       ) : invoices.length === 0 ? (
+        <Card>
         <EmptyState
           title={search || statusFilter ? "No invoices match your filters" : "No invoices yet"}
           description={
@@ -184,56 +204,53 @@ export default function InvoicesPage() {
             )
           }
         />
+        </Card>
       ) : (
-        <Card padding={false}>
+        <Card padding={false} className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-gray-100 bg-gray-50">
-                  <th className="text-left py-3 px-4 font-medium text-gray-500">Invoice</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500">Customer</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 hidden sm:table-cell">Date</th>
-                  <th className="text-left py-3 px-4 font-medium text-gray-500 hidden sm:table-cell">Status</th>
-                  <th className="text-right py-3 px-4 font-medium text-gray-500">Amount</th>
-                  <th className="text-right py-3 px-4 font-medium text-gray-500">Actions</th>
+                <tr className="border-y border-slate-100 bg-slate-50/70 text-xs">
+                  <th className="text-left px-4 py-3.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 font-medium text-gray-500">Invoice</th>
+                  <th className="text-left px-4 py-3.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 font-medium text-gray-500 hidden md:table-cell">Customer</th>
+                  <th className="text-left px-4 py-3.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 font-medium text-gray-500 hidden sm:table-cell">Issued</th>
+                  <th className="text-left px-4 py-3.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 font-medium text-gray-500 hidden sm:table-cell">Status</th>
+                  <th className="text-right px-4 py-3.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 font-medium text-gray-500">Amount</th>
+                  <th className="text-right px-4 py-3.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 font-medium text-gray-500 hidden sm:table-cell">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {invoices.map((inv) => {
                   const busy = actionId === inv._id;
                   return (
-                    <tr key={inv._id} className="border-b border-gray-50 hover:bg-gray-50">
-                      <td className="py-3 px-4">
-                        <Link href={`/dashboard/invoices/${inv._id}`} className="font-medium text-gray-900 hover:text-green-600 flex items-center gap-2 whitespace-nowrap">
-                          <FileText className="w-4 h-4 text-gray-400" />
+                    <tr key={inv._id} className="border-b border-slate-100 transition-colors last:border-0 hover:bg-slate-50/70">
+                      <td className="px-4 py-3.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6">
+                        <Link
+                          href={`/dashboard/invoices/${inv._id}`}
+                          className="font-semibold whitespace-nowrap text-slate-900 hover:text-emerald-700"
+                        >
                           {inv.invoiceNumber}
                         </Link>
-                      </td>
-                      <td className="py-3 px-4 text-gray-600 truncate max-w-[120px]">
-                        {((typeof inv.customerId === "object" && inv.customerId !== null ? inv.customerId.name : inv.customer?.name) || "—")}
-                      </td>
-                      <td className="py-3 px-4 text-gray-500 hidden sm:table-cell">{formatDate(inv.issuedAt)}</td>
-                      <td className="py-3 px-4 hidden sm:table-cell">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(inv.status)}`}>
-                          {inv.status}
+                        <span className="mt-0.5 block max-w-36 truncate text-slate-500 md:hidden">
+                          {customerName(inv)}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right font-medium text-gray-900">
-                        {formatCurrency(inv.total, inv.currency)}
+                      <td className="hidden max-w-56 truncate px-4 py-3.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 text-gray-600 md:table-cell">{customerName(inv)}</td>
+                      <td className="px-4 py-3.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 text-gray-500 hidden sm:table-cell">{formatDate(inv.issuedAt)}</td>
+                      <td className="px-4 py-3.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 hidden sm:table-cell">
+                        <StatusPill status={inv.status} />
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="px-4 py-3.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 text-right font-semibold whitespace-nowrap tabular-nums text-gray-900">
+                        {formatCurrency(inv.total, inv.currency)}
+                        <span className="mt-1 block font-normal sm:hidden">
+                          <StatusPill status={inv.status} />
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 text-right hidden sm:table-cell">
                         <div className="flex items-center justify-end gap-1">
-                          <Link
-                            href={`/dashboard/invoices/${inv._id}`}
-                            className="p-1.5 rounded hover:bg-gray-100"
-                            title="View"
-                            aria-label={`View invoice ${inv.invoiceNumber}`}
-                          >
-                            <Eye className="w-4 h-4 text-gray-500" />
-                          </Link>
                           <button
                             onClick={() => handleDownloadPdf(inv._id, inv.invoiceNumber)}
-                            className="p-1.5 rounded hover:bg-gray-100 transition-colors disabled:opacity-50"
+                            className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors disabled:opacity-50"
                             title="Download PDF"
                             aria-label={`Download PDF for ${inv.invoiceNumber}`}
                             disabled={busy}
@@ -241,18 +258,18 @@ export default function InvoicesPage() {
                             {busy ? (
                               <Loader2 className="w-4 h-4 text-green-600 animate-spin" />
                             ) : (
-                              <Download className="w-4 h-4 text-gray-500" />
+                              <Download className="w-4 h-4" />
                             )}
                           </button>
                           {inv.status === "DRAFT" && (
                             <button
                               onClick={() => handleDelete(inv._id, inv.invoiceNumber)}
-                              className="p-1.5 rounded hover:bg-red-50 disabled:opacity-50"
+                              className="p-2 rounded-lg hover:bg-red-50 disabled:opacity-50"
                               title="Delete"
                               aria-label={`Delete invoice ${inv.invoiceNumber}`}
                               disabled={busy}
                             >
-                              <Trash2 className="w-4 h-4 text-red-500" />
+                              <Trash2 className="w-4 h-4 text-red-600" />
                             </button>
                           )}
                         </div>
@@ -263,21 +280,17 @@ export default function InvoicesPage() {
               </tbody>
             </table>
           </div>
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100">
-              <p className="text-sm text-gray-500">Page {page} of {totalPages}</p>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => setPage(Math.max(1, page - 1))} disabled={page === 1}>
-                  Previous
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => setPage(Math.min(totalPages, page + 1))} disabled={page === totalPages}>
-                  Next
-                </Button>
-              </div>
-            </div>
-          )}
+          <Pagination page={page} totalPages={totalPages} onChange={setPage} />
         </Card>
       )}
     </div>
+  );
+}
+
+export default function InvoicesPage() {
+  return (
+    <Suspense fallback={<InvoiceTableSkeleton />}>
+      <InvoicesContent />
+    </Suspense>
   );
 }

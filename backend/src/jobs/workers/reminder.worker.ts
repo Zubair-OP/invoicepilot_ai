@@ -24,6 +24,7 @@ export function startReminderWorker(): WorkerType {
   if (worker) return worker;
 
   connection = new IORedis(redisConnectionOptions);
+  connection.on("error", () => {}); // reported by the shared connection in queues.ts
   worker = new Worker(
     REMINDER_QUEUE_NAME,
     // Run the sweep inside the log context so its logs carry the jobId.
@@ -33,6 +34,8 @@ export function startReminderWorker(): WorkerType {
       concurrency: REMINDER_WORKER_CONCURRENCY,
     }
   );
+
+  worker.on("error", () => {});
 
   worker.on("completed", (job) => {
     logger.info({ jobId: job.id }, "Reminder sweep completed");

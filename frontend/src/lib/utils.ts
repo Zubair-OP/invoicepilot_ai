@@ -51,3 +51,24 @@ export function truncate(str: string, length: number): string {
   if (str.length <= length) return str;
   return str.slice(0, length) + "...";
 }
+
+
+/** Currency without decimals, for headline figures and chart labels. */
+export function formatCurrencyShort(amount: number, currency: string = "USD", compact = false): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: compact ? 1 : 0,
+    notation: compact ? "compact" : "standard",
+  }).format(amount);
+}
+
+export function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .map((word) => word[0])
+    .filter((char) => char && /[\p{L}\p{N}]/u.test(char))
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}
