@@ -23,6 +23,7 @@ export function startEmailWorker(): WorkerType<EmailJobData> {
   if (worker) return worker;
 
   connection = new IORedis(redisConnectionOptions);
+  connection.on("error", () => {}); // reported by the shared connection in queues.ts
   worker = new Worker<EmailJobData>(
     "email",
     // Run the processor inside the log context so every log line it emits
@@ -33,6 +34,8 @@ export function startEmailWorker(): WorkerType<EmailJobData> {
       concurrency: EMAIL_WORKER_CONCURRENCY,
     }
   );
+
+  worker.on("error", () => {});
 
   worker.on("completed", (job) => {
     logger.info({ jobId: job.id }, "Email job completed");

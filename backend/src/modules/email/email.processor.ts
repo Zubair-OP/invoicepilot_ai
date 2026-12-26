@@ -17,7 +17,7 @@ import type { EmailJobData } from "./email.types.js";
  * The worker calls this with retry + exponential backoff, so transient provider
  * errors and cold Playwright renders recover without operator action.
  */
-export async function processEmailJob(job: Job<EmailJobData>): Promise<void> {
+export async function processEmailJob(job: Pick<Job<EmailJobData>, "id" | "data">): Promise<void> {
   const { userId, invoiceId, type, to, subject, message } = job.data;
 
   logger.info({ jobId: job.id, invoiceId, type, to }, "Processing email job");

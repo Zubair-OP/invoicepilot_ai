@@ -7,6 +7,9 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().default(3000),
   API_PREFIX: z.string().default("/api/v1"),
+  // Number of reverse proxies in front of the API. Hosts such as Render put one
+  // in front; without this every visitor shares a single rate-limit bucket.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
   // Comma-separated allow-list of frontend origins. In production this must be
   // an explicit list — never `*` — because credentials are enabled (a wildcard
   // origin + credentials is rejected by browsers anyway, and `*` would let any
@@ -19,22 +22,41 @@ const envSchema = z.object({
   // The only Clerk credential the backend actually uses: it verifies session
   // tokens and authenticates Backend API calls.
   CLERK_SECRET_KEY: z.string().min(1, "CLERK_SECRET_KEY is required"),
+  // Optional PEM public key (Clerk Dashboard → API Keys → JWT public key). When
+  // set, session tokens are verified without a network call to Clerk.
+  CLERK_JWT_KEY: z
+    .string()
+    .optional()
+    .transform((key) => key?.replace(/\\n/g, "\n") || undefined),
   // Frontend-only credential — the browser SDK uses it to identify the Clerk
   // instance. Optional here so the API can run before a frontend exists.
   CLERK_PUBLISHABLE_KEY: z.string().optional(),
   // Only needed once Clerk webhooks are wired up (Phase 2).
   CLERK_WEBHOOK_SECRET: z.string().optional(),
 
+  // Set to "false" to run without Redis (handy locally). Emails are then sent
+  // inline, rate limits are kept in memory, and caching is skipped.
+  REDIS_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
   REDIS_HOST: z.string().default("localhost"),
   REDIS_PORT: z.coerce.number().default(6379),
   REDIS_PASSWORD: z.string().optional(),
+
+  // Automatic payment reminders email real customers, so they only run by default
+  // in production. Manual reminders from an invoice always work.
+  REMINDERS_ENABLED: z
+    .enum(["true", "false"])
+    .default(process.env.NODE_ENV === "production" ? "true" : "false")
+    .transform((value) => value === "true"),
 
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   STRIPE_PUBLISHABLE_KEY: z.string().optional(),
 
   GROQ_API_KEY: z.string().optional(),
-  GROQ_MODEL: z.string().default("llama-3.3-70b-versatile"),
+  GROQ_MODEL: z.string().default("openai/gpt-oss-120b"),
 
   RESEND_API_KEY: z.string().optional(),
 

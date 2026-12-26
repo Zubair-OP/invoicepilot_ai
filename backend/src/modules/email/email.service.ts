@@ -1,9 +1,10 @@
 import { Invoice, Customer } from "../../database/models/index.js";
 import { NotFoundError, ValidationError } from "../../common/errors/index.js";
-import { emailQueue } from "../../jobs/queues.js";
+import { emailQueue, isRedisReady } from "../../jobs/queues.js";
 import { logger } from "../../observability/logger.js";
 import type { EmailType } from "../../common/types/index.js";
 import { EMAIL_QUEUE_JOB_NAME, buildEmailJobId, type EmailJobData } from "./email.types.js";
+import { processEmailJob } from "./email.processor.js";
 import type { SendEmailInput } from "./email.validation.js";
 
 // Retry the whole send 3 times with exponential backoff. A transient provider
@@ -64,7 +65,15 @@ export async function queueInvoiceEmail(
   };
 
   const jobId = `${buildEmailJobId(invoiceId, type, to)}_${Date.now()}`;
-  const job = await emailQueue.add(EMAIL_QUEUE_JOB_NAME, jobData, { ...EMAIL_JOB_OPTS, jobId });
+
+  // No queue available: send within the request instead of leaving it hanging.
+  if (!isRedisReady()) {
+    logger.warn({ invoiceId, type }, "Redis unavailable, sending email inline");
+    await processEmailJob({ id: jobId, data: jobData });
+    return { invoiceId, invoiceNumber: invoice.invoiceNumber, to, type, queued: false };
+  }
+
+  await emailQueue.add(EMAIL_QUEUE_JOB_NAME, jobData, { ...EMAIL_JOB_OPTS, jobId });
 
   const queued = true;
   logger.info({ invoiceId, type, to, jobId, queued }, "Invoice email enqueued");

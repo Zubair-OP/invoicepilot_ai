@@ -20,6 +20,39 @@ let launchPromise: Promise<Browser> | null = null;
 let activeRenders = 0;
 const MAX_CONCURRENT_RENDERS = 3;
 
+const LAUNCH_OPTIONS = {
+  headless: true,
+  args: [
+    "--no-sandbox",
+    "--disable-setuid-sandbox",
+    "--disable-dev-shm-usage",
+    "--disable-gpu",
+    "--no-first-run",
+  ],
+};
+
+/**
+ * Prefers Playwright's own Chromium. When it isn't installed (common on a
+ * developer machine), uses the installed Chrome or Edge instead.
+ */
+async function launchChromium(): Promise<Browser> {
+  try {
+    return await chromium.launch(LAUNCH_OPTIONS);
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.includes("Executable doesn't exist")) throw error;
+    for (const channel of ["chrome", "msedge"]) {
+      try {
+        const instance = await chromium.launch({ ...LAUNCH_OPTIONS, channel });
+        logger.info({ channel }, "Playwright Chromium not installed, using the system browser");
+        return instance;
+      } catch {
+        // Not installed either; try the next one.
+      }
+    }
+    throw error;
+  }
+}
+
 async function getBrowser(): Promise<Browser> {
   if (browser && browser.isConnected()) {
     return browser;
@@ -41,16 +74,7 @@ async function getBrowser(): Promise<Browser> {
         }
       }
 
-      const instance = await chromium.launch({
-        headless: true,
-        args: [
-          "--no-sandbox",
-          "--disable-setuid-sandbox",
-          "--disable-dev-shm-usage",
-          "--disable-gpu",
-          "--no-first-run",
-        ],
-      });
+      const instance = await launchChromium();
 
       instance.on("disconnected", () => {
         logger.warn("Playwright browser disconnected");

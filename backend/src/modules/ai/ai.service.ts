@@ -18,48 +18,38 @@ const groq = env.GROQ_API_KEY ? new Groq({ apiKey: env.GROQ_API_KEY }) : null;
 let cachedModels: string[] = [];
 let lastFetchedTime = 0;
 
-async function getCandidateModels(): Promise<string[]> {
-  const models = new Set<string>();
-  if (env.GROQ_MODEL) {
-    models.add(env.GROQ_MODEL);
-  }
+// Tried in this order after GROQ_MODEL. Groq retires models often, so the list is
+// checked against what the account can use right now.
+const PREFERRED_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 
+/** Speech, safety and very small-context models can't draft an invoice. */
+function isTextModel(model: { id: string; active?: boolean; context_window?: number }): boolean {
+  return (
+    model.active !== false &&
+    !/whisper|tts|guard|orpheus/i.test(model.id) &&
+    (model.context_window === undefined || model.context_window >= 8000)
+  );
+}
+
+async function getCandidateModels(): Promise<string[]> {
   const now = Date.now();
   if (groq && (cachedModels.length === 0 || now - lastFetchedTime > 3600000)) {
     try {
       const res = await groq.models.list();
-      if (res && Array.isArray(res.data)) {
-        const textModels = res.data
-          .filter((m: any) => m.active !== false && !m.id.includes("whisper") && !m.id.includes("tts") && !m.id.includes("guard"))
-          .map((m: any) => m.id);
-        if (textModels.length > 0) {
-          cachedModels = textModels;
-          lastFetchedTime = now;
-          logger.info({ activeGroqModels: cachedModels }, "Discovered active Groq models dynamically");
-        }
+      const textModels = (res?.data ?? []).filter(isTextModel).map((m) => m.id);
+      if (textModels.length > 0) {
+        cachedModels = textModels;
+        lastFetchedTime = now;
+        logger.info({ activeGroqModels: cachedModels }, "Discovered active Groq models dynamically");
       }
     } catch (err: any) {
       logger.warn({ err: err?.message }, "Failed to dynamically query Groq models list, using fallbacks");
     }
   }
 
-  for (const m of cachedModels) {
-    models.add(m);
-  }
-
-  const staticFallbacks = [
-    "llama-3.3-70b-versatile",
-    "llama-3.1-8b-instant",
-    "mixtral-8x7b-32768",
-    "gemma2-9b-it",
-    "qwen-2.5-32b",
-    "deepseek-r1-distill-llama-70b",
-  ];
-  for (const m of staticFallbacks) {
-    models.add(m);
-  }
-
-  return Array.from(models);
+  const wanted = [env.GROQ_MODEL, ...PREFERRED_MODELS];
+  if (cachedModels.length === 0) return [...new Set(wanted)];
+  return [...new Set([...wanted.filter((id) => cachedModels.includes(id)), ...cachedModels])];
 }
 
 async function createCompletionWithFallback(
@@ -164,7 +154,7 @@ export async function generateInvoice(
           { role: "user", content: userPrompt },
         ],
         response_format: { type: "json_object" },
-        max_tokens: 1000,
+        max_tokens: 3000,
         temperature: 0.2,
       },
       { signal: controller.signal }
@@ -231,7 +221,7 @@ async function parseAndValidate(
               { role: "user", content: retryPrompt },
             ],
             response_format: { type: "json_object" },
-            max_tokens: 1000,
+            max_tokens: 3000,
             temperature: 0.2,
           },
           { signal: controller.signal }
@@ -335,7 +325,7 @@ export async function chat(userId: string, input: ChatInput): Promise<{ reply: s
           { role: "system", content: buildSystemPrompt(settings) },
           ...input.messages,
         ],
-        max_tokens: 1000,
+        max_tokens: 3000,
         temperature: 0.3,
       },
       { signal: controller.signal }

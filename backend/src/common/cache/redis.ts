@@ -25,7 +25,7 @@ function createClient() {
 }
 
 async function getClient(): Promise<Redis | null> {
-  if (Date.now() < unavailableUntil) return null;
+  if (!env.REDIS_ENABLED || Date.now() < unavailableUntil) return null;
 
   client ??= createClient();
 
